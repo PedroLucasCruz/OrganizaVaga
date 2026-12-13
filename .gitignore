@@ -5,4 +5,5 @@ dist/
 .firebase/
 *.log
 *.pdf
+dados/*.csv
 

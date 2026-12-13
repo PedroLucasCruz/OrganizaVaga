@@ -32,6 +32,8 @@ npm run dev
 
 ## Como colocar no ar de graça no Firebase (sem cartão)
 
+> Consulte o guia completo passo a passo (com links diretos do projeto `organizavaga`, credenciais de admin e integração segura com a Planilha Google) em **[MANUAL_DEPLOY_PRODUCAO.md](./MANUAL_DEPLOY_PRODUCAO.md)**.
+
 ### 1. Criar projeto no Firebase
 1. Acesse https://console.firebase.google.com e crie um projeto no plano gratuito (**Spark**).
 2. Em **Authentication → Sign-in method**, ative os provedores **Google** (para moradores) e **E-mail/senha** (para o login com senha do administrador).
