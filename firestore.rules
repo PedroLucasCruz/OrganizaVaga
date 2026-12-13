@@ -1,0 +1,113 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    // Lista de administradores configurável gratuitamente pelo Console do Firebase
+    // Crie o documento: config/admins com o campo emails: ["pedrocruz789987@gmail.com"]
+    // Funciona tanto com Login Google quanto com E-mail e Senha cadastrados no Firebase Auth.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && exists(/databases/$(database)/documents/config/admins)
+        && userEmail() in get(/databases/$(database)/documents/config/admins).data.emails;
+    }
+
+    function ownsApto(apto) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/unidades/$(apto))
+        && get(/databases/$(database)/documents/unidades/$(apto)).data.email.lower() == userEmail();
+    }
+
+    // Configuração geral (nome do condomínio): leitura pública para exibir na tela de login; escrita só admin
+    match /config/geral {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Lista de administradores: somente leitura autenticada; edição apenas no Console do Firebase
+    match /config/{docId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    // Cadastro de unidades e vínculos (vale o primeiro a vincular; só admin libera vínculo)
+    match /unidades/{apto} {
+      allow read: if isSignedIn();
+
+      // Morador só pode vincular se o apartamento ainda NÃO tiver e-mail vinculado
+      allow create: if isAdmin() || (
+        isSignedIn()
+        && request.resource.data.email.lower() == userEmail()
+        && !('telefone' in request.resource.data)
+      );
+
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && (!('email' in resource.data) || resource.data.email == '' || resource.data.email == null)
+        && request.resource.data.email.lower() == userEmail()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'nome', 'vinculadoEm'])
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // Ciclos anuais (12 meses)
+    match /ciclos/{ano} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+
+      // Situação de cada apartamento no ciclo
+      match /situacao/{apto} {
+        allow read: if isSignedIn();
+        allow create, delete: if isAdmin();
+
+        // Morador só edita o próprio apartamento e NUNCA pode alterar vagaPartida ou vagaDestino
+        allow update: if isAdmin() || (
+          ownsApto(apto)
+          && request.resource.data.vagaPartida == resource.data.vagaPartida
+          && request.resource.data.vagaDestino == resource.data.vagaDestino
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'estado', 'vagaAtual', 'janelas', 'carroForaJanelas',
+            'horaChegada', 'dataVolta', 'podeContatar', 'vagasAmigas', 'atualizadoEm'
+          ])
+        );
+      }
+    }
+
+    // Mutirões publicados
+    match /mutiroes/{mutiraoId} {
+      allow read: if isSignedIn();
+      allow create, delete: if isAdmin();
+
+      // Morador autenticado só pode registrar confirmação/recusa dentro de confirmacoes
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmacoes'])
+      );
+    }
+
+    // Histórico de auditoria: APPEND-ONLY (ninguém pode editar nem apagar)
+    match /historico/{histId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.email.lower() == userEmail();
+      allow update, delete: if false;
+    }
+
+    // Fila de e-mails (lida pelo Google Apps Script; somente admin enfileira)
+    match /outbox/{emailId} {
+      allow read, write: if isAdmin();
+    }
+  }
+}
+

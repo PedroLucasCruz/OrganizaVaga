@@ -1,0 +1,20 @@
+{
+  "name": "OrganizaVaga — Troca de Vagas",
+  "short_name": "OrganizaVaga",
+  "description": "Coordenação simples e segura da troca de vagas da garagem.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#1D4ED8",
+  "lang": "pt-BR",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
+

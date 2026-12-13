@@ -1,0 +1,25 @@
+{
+  "name": "organizar-vaga-maximo-butanta",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PWA em Node.js para coordenar a troca de vagas de garagem presas no Condomínio Máximo Butantã",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test src/motor/*.test.js",
+    "simular": "node src/motor/simular2026.js"
+  },
+  "dependencies": {
+    "firebase": "^11.1.0",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.5"
+  }
+}
+

@@ -1,0 +1,248 @@
+/**
+ * OrganizaVaga — Google Apps Script (Opção B, 100% gratuito, sem cartão de crédito)
+ *
+ * Funções incluídas:
+ *  1. Espelhar a coleção `historico` do Firestore na aba "Historico" desta planilha (sem apagar nada).
+ *  2. Enviar e-mails gratuitos de confirmação a partir da fila `outbox` do Firestore (respeitando a cota diária do Gmail).
+ *  3. Gatilho automático a cada 5 minutos.
+ *
+ * COMO CONFIGURAR (1 única vez):
+ *  1. Na sua Planilha Google, vá em Extensões > Apps Script.
+ *  2. Cole este código no arquivo Code.gs e salve.
+ *  3. Vá em Configurações do Projeto (engrenagem) > Propriedades de script e adicione:
+ *       - FIREBASE_PROJECT_ID: ID do seu projeto Firebase (ex.: organizavaga-maximo)
+ *       - SERVICE_ACCOUNT_EMAIL: e-mail da conta de serviço do Firebase (IAM > Contas de serviço)
+ *       - SERVICE_ACCOUNT_PRIVATE_KEY: chave privada JSON (com \n preservados)
+ *  4. Recarregue a planilha e clique no menu "OrganizaVaga > Ativar sincronização automática".
+ */
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('OrganizaVaga')
+    .addItem('Sincronizar Nome do Condomínio (aba Config)', 'sincronizarConfigCondominio')
+    .addItem('Sincronizar Histórico agora', 'sincronizarHistorico')
+    .addItem('Enviar fila de e-mails agora', 'processarFilaDeEmails')
+    .addSeparator()
+    .addItem('Ativar sincronização automática (a cada 5 min)', 'configurarGatilhoAutomatico')
+    .addToUi();
+}
+
+function configurarGatilhoAutomatico() {
+  const triggers = ScriptApp.getProjectTriggers();
+  triggers.forEach((t) => {
+    if (t.getHandlerFunction() === 'executarRotinaPeriodica') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('executarRotinaPeriodica').timeBased().everyMinutes(5).create();
+  SpreadsheetApp.getUi().alert('Sincronização automática ativada (a cada 5 minutos)!');
+}
+
+function executarRotinaPeriodica() {
+  sincronizarConfigCondominio();
+  sincronizarHistorico();
+  processarFilaDeEmails();
+}
+
+/**
+ * Lê o Nome do Condomínio da aba "Config" (célula B2) da planilha e grava no Firestore (config/geral).
+ * Se a célula B2 estiver vazia, puxa do Firestore para preencher a planilha.
+ */
+function sincronizarConfigCondominio() {
+  const { projectId } = obterConfig_();
+  const token = obterTokenOAuth_();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let aba = ss.getSheetByName('Config');
+  if (!aba) {
+    aba = ss.insertSheet('Config');
+    aba.getRange('A1:B2').setValues([
+      ['Configuração', 'Valor'],
+      ['Nome do Condomínio', ''],
+    ]);
+  }
+  const nomeNaPlanilha = String(aba.getRange('B2').getValue() || '').trim();
+  const docUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/config/geral`;
+
+  if (nomeNaPlanilha) {
+    UrlFetchApp.fetch(docUrl + '?updateMask.fieldPaths=nomeCondominio&updateMask.fieldPaths=atualizadoEm', {
+      method: 'patch',
+      contentType: 'application/json',
+      headers: { Authorization: 'Bearer ' + token },
+      payload: JSON.stringify({
+        fields: {
+          nomeCondominio: { stringValue: nomeNaPlanilha },
+          atualizadoEm: { stringValue: new Date().toISOString() },
+        },
+      }),
+    });
+  } else {
+    const resp = UrlFetchApp.fetch(docUrl, {
+      headers: { Authorization: 'Bearer ' + token },
+      muteHttpExceptions: true,
+    });
+    if (resp.getResponseCode() === 200) {
+      const f = JSON.parse(resp.getContentText()).fields || {};
+      const nomeNoApp = lerCampo_(f, 'nomeCondominio');
+      if (nomeNoApp) aba.getRange('B2').setValue(nomeNoApp);
+    }
+  }
+}
+
+function obterConfig_() {
+  const props = PropertiesService.getScriptProperties();
+  const projectId = props.getProperty('FIREBASE_PROJECT_ID');
+  const clientEmail = props.getProperty('SERVICE_ACCOUNT_EMAIL');
+  const privateKey = (props.getProperty('SERVICE_ACCOUNT_PRIVATE_KEY') || '').replace(/\\n/g, '\n');
+  if (!projectId || !clientEmail || !privateKey) {
+    throw new Error('Configure FIREBASE_PROJECT_ID, SERVICE_ACCOUNT_EMAIL e SERVICE_ACCOUNT_PRIVATE_KEY nas Propriedades de script.');
+  }
+  return { projectId, clientEmail, privateKey };
+}
+
+function obterTokenOAuth_() {
+  const { clientEmail, privateKey } = obterConfig_();
+  const header = Utilities.base64EncodeWebSafe(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const now = Math.floor(Date.now() / 1000);
+  const claim = Utilities.base64EncodeWebSafe(
+    JSON.stringify({
+      iss: clientEmail,
+      scope: 'https://www.googleapis.com/auth/datastore',
+      aud: 'https://oauth2.googleapis.com/token',
+      exp: now + 3600,
+      iat: now,
+    })
+  );
+  const assinaturaBytes = Utilities.computeRsaSha256Signature(header + '.' + claim, privateKey);
+  const jwt = header + '.' + claim + '.' + Utilities.base64EncodeWebSafe(assinaturaBytes);
+
+  const resp = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', {
+    method: 'post',
+    payload: {
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: jwt,
+    },
+  });
+  return JSON.parse(resp.getContentText()).access_token;
+}
+
+function lerCampo_(fields, nome) {
+  const f = fields && fields[nome];
+  if (!f) return '';
+  if (f.stringValue !== undefined) return f.stringValue;
+  if (f.integerValue !== undefined) return f.integerValue;
+  if (f.booleanValue !== undefined) return String(f.booleanValue);
+  if (f.timestampValue !== undefined) return f.timestampValue;
+  return '';
+}
+
+/**
+ * Busca novos registros da coleção `historico` no Firestore e adiciona na aba "Historico".
+ */
+function sincronizarHistorico() {
+  const { projectId } = obterConfig_();
+  const token = obterTokenOAuth_();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let aba = ss.getSheetByName('Historico');
+  if (!aba) {
+    aba = ss.insertSheet('Historico');
+    aba.appendRow(['ID', 'Data/Hora', 'Ciclo', 'Apto', 'E-mail', 'Ação', 'Antes', 'Depois']);
+  }
+
+  // Coleta IDs já existentes para nunca duplicar linhas
+  const ultimaLinha = aba.getLastRow();
+  const idsExistentes = new Set();
+  if (ultimaLinha > 1) {
+    const colIds = aba.getRange(2, 1, ultimaLinha - 1, 1).getValues();
+    colIds.forEach((r) => {
+      if (r[0]) idsExistentes.add(String(r[0]));
+    });
+  }
+
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/historico?pageSize=200`;
+  const resp = UrlFetchApp.fetch(url, {
+    headers: { Authorization: 'Bearer ' + token },
+    muteHttpExceptions: true,
+  });
+  if (resp.getResponseCode() !== 200) return;
+
+  const data = JSON.parse(resp.getContentText());
+  const docs = data.documents || [];
+  const novasLinhas = [];
+
+  docs.forEach((doc) => {
+    const id = doc.name.split('/').pop();
+    if (idsExistentes.has(id)) return;
+    const f = doc.fields || {};
+    novasLinhas.push([
+      id,
+      lerCampo_(f, 'criadoEm'),
+      lerCampo_(f, 'ciclo'),
+      lerCampo_(f, 'apto'),
+      lerCampo_(f, 'email'),
+      lerCampo_(f, 'acao'),
+      lerCampo_(f, 'antes'),
+      lerCampo_(f, 'depois'),
+    ]);
+  });
+
+  if (novasLinhas.length > 0) {
+    novasLinhas.sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+    aba.getRange(aba.getLastRow() + 1, 1, novasLinhas.length, 8).setValues(novasLinhas);
+  }
+}
+
+/**
+ * Envia e-mails gratuitos de confirmação que estão pendentes na coleção `outbox` do Firestore.
+ * Respeita automaticamente a cota diária do Gmail (~100/dia em conta pessoal).
+ */
+function processarFilaDeEmails() {
+  const cotaRestante = MailApp.getRemainingDailyQuota();
+  if (cotaRestante <= 5) return; // guarda margem de segurança
+
+  const { projectId } = obterConfig_();
+  const token = obterTokenOAuth_();
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/outbox?pageSize=50`;
+  const resp = UrlFetchApp.fetch(url, {
+    headers: { Authorization: 'Bearer ' + token },
+    muteHttpExceptions: true,
+  });
+  if (resp.getResponseCode() !== 200) return;
+
+  const docs = JSON.parse(resp.getContentText()).documents || [];
+  let enviadosAgora = 0;
+
+  for (let i = 0; i < docs.length; i++) {
+    if (enviadosAgora >= cotaRestante - 5) break;
+    const doc = docs[i];
+    const f = doc.fields || {};
+    if (lerCampo_(f, 'status') !== 'pendente') continue;
+
+    const para = lerCampo_(f, 'para');
+    const assunto = lerCampo_(f, 'assunto');
+    const corpo = lerCampo_(f, 'corpo');
+    if (!para || !assunto) continue;
+
+    try {
+      MailApp.sendEmail({ to: para, subject: assunto, body: corpo });
+      enviadosAgora++;
+
+      // Marca como enviado no Firestore
+      const patchUrl =
+        'https://firestore.googleapis.com/v1/' +
+        doc.name +
+        '?updateMask.fieldPaths=status&updateMask.fieldPaths=enviadoEm';
+      UrlFetchApp.fetch(patchUrl, {
+        method: 'patch',
+        contentType: 'application/json',
+        headers: { Authorization: 'Bearer ' + token },
+        payload: JSON.stringify({
+          fields: {
+            status: { stringValue: 'enviado' },
+            enviadoEm: { stringValue: new Date().toISOString() },
+          },
+        }),
+      });
+    } catch (e) {
+      Logger.log('Falha ao enviar para ' + para + ': ' + e.message);
+    }
+  }
+}
+
