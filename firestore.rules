@@ -4,8 +4,7 @@ service cloud.firestore {
 
     function isSignedIn() {
       return request.auth != null
-        && request.auth.token.email != null
-        && request.auth.token.email_verified == true;
+        && request.auth.token.email != null;
     }
 
     function userEmail() {
