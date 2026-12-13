@@ -17,36 +17,79 @@ Este manual documenta, passo a passo, como o **OrganizaVaga** está publicado no
 
 ---
 
-## 2. Configurar Login e Credenciais de Administrador (com Segurança)
+## 2. Configurar Login e Credenciais de Administrador (Guia Passo a Passo)
 
-> **Princípio de segurança:** Nenhuma senha nem e-mail de administrador fica gravado no código-fonte do aplicativo. Tudo é gerenciado diretamente no Console do Firebase.
+> **Princípio de segurança:** Nenhuma senha nem e-mail de administrador fica gravado no código-fonte do aplicativo. Tudo é gerenciado diretamente no Console do Firebase — você pode trocar a senha ou mudar de síndico em 30 segundos, sem mexer no código e sem precisar publicar de novo.
 
-### Passo 2.1 — Ativar os provedores de login
+### Entendendo em 10 segundos: Identidade vs. Permissão
+O Firebase separa o acesso em **2 lugares** por segurança:
+1. **Authentication (Usuários):** prova **quem a pessoa é** (que sabe a senha ou entrou com a conta Google). Todos os 210 moradores também aparecem aqui quando fazem login.
+2. **Firestore (`config/admins`):** é a **lista VIP de quem é Administrador/Síndico**. Sem estar nessa lista, o servidor trata a pessoa como morador comum e bloqueia qualquer ação administrativa (importar planilha, publicar mutirões, liberar vínculos).
+
+---
+
+### Passo 2.1 — Ativar os 2 métodos de login (Authentication)
+Ambos os provedores devem ficar ativos, pois cada um atende um perfil:
+- **Google:** usado pelos **moradores** (1 toque no celular, sem precisar decorar senha — ideal para idosos).
+- **E-mail/senha:** usado pelo **Administrador / Síndico** (sempre exige e-mail + senha).
+
+**Como ativar na tela do Firebase:**
 1. Acesse: https://console.firebase.google.com/project/organizavaga/authentication/providers
 2. Se for o primeiro acesso, clique em **Começar**.
-3. Ative **Google** (para os moradores entrarem com 1 toque pelo celular) e informe um e-mail de suporte do projeto.
-4. Ative **E-mail/senha** (para o login com senha do Administrador/Síndico).
+3. **Ativar o Google:**
+   - Clique em **Google** e ligue a chave **Ativar**.
+   - **Nome público do projeto:** digite `OrganizaVaga` (ou mantenha o padrão).
+   - **E-mail de suporte do projeto:** selecione seu e-mail na lista.
+   - **Importante — o que IGNORAR nessa tela:** ignore o aviso de *Android / impressão digital SHA-1* (nosso app é Web/PWA, não Android nativo) e **não mexa** nos campos opcionais abaixo (*Adicionar IDs de cliente* e *Configuração do SDK da Web* — o Firebase preenche sozinho).
+   - Clique em **Salvar** e confira que o Google ficou com status verde **ativado**.
+4. **Ativar E-mail/senha:**
+   - Clique em **Adicionar novo fornecedor** → **E-mail/senha**.
+   - **Ligue apenas o primeiro botão** (`E-mail/senha`).
+   - **Deixe DESLIGADO o segundo botão** (`Link do e-mail (login sem senha)`), pois o administrador deve sempre entrar com senha.
+   - Clique em **Salvar**.
 
-### Passo 2.2 — Cadastrar o usuário administrador (com senha criptografada no Firebase)
-1. Na aba **Users** (Usuários) em **Authentication**:
+---
+
+### Passo 2.2 — Criar o usuário e a senha do Administrador
+1. Na aba **Usuários (Users)** de Authentication:
    https://console.firebase.google.com/project/organizavaga/authentication/users
 2. Clique em **Adicionar usuário**.
-3. Digite o **e-mail** do administrador e uma **senha forte** (mínimo 8 caracteres).
-4. Para trocar a senha ou adicionar outro síndico no futuro, basta editar nessa mesma tela.
+3. Digite o **e-mail** que será usado como administrador e defina uma **senha forte** (mínimo 8 caracteres).
+4. Clique em **Adicionar usuário**.
 
-### Passo 2.3 — Liberar permissão de administrador no Firestore (`config/admins`)
-Mesmo com usuário criado no Authentication, o Firestore só libera o Painel do Síndico para e-mails listados em `config/admins`:
-1. Acesse o Firestore: https://console.firebase.google.com/project/organizavaga/firestore/databases/-default-/data
-2. Clique em **Iniciar coleção**:
-   - **ID da coleção:** `config`
-   - **ID do documento:** `admins`
-   - **Campo:** `emails` | **Tipo:** `array` | **Valor (índice 0):** o e-mail do administrador **em letras minúsculas** (ex.: `sindico@gmail.com`).
-3. Clique em **Salvar**.
-4. *(Para adicionar um segundo síndico ou trocar de administrador depois, basta editar esse array `emails` no Console do Firebase — sem mexer no código e sem precisar de novo deploy.)*
+> **Como trocar a senha no futuro:** volte nessa mesma tela (**Authentication → Usuários**), clique nos 3 pontinhos (`⋮`) ao lado do usuário → **Redefinir senha** (ou exclua o usuário antigo e crie outro).
 
-### Passo 2.4 — Personalizar o Nome do Condomínio
+---
+
+### Passo 2.3 — Dar permissão de Administrador no Firestore (`config/admins`)
+1. Acesse o banco de dados: https://console.firebase.google.com/project/organizavaga/firestore/databases/-default-/data
+   - *(Dica: no canto superior direito, certifique-se de estar no modo **Visualização do painel**, e não em "Criador de consultas".)*
+2. À esquerda, logo abaixo de `(default)`, clique no botão azul **`+ Iniciar coleção`**.
+3. **Tela 1 — Fornecer um código à coleção:**
+   - Em **Código da coleção**, digite exatamente: `config`
+   - Clique em **Avançar**.
+4. **Tela 2 — Adicionar o primeiro documento:**
+   - **ID do documento:** digite exatamente `admins` (**não** clique em *ID automático*!).
+   - **Campo:** digite exatamente **`emails`** (**no plural, com `s` no final** — atenção: `email` no singular não funciona!).
+   - **Tipo:** clique em `string` e mude para **`array`**.
+   - Vai aparecer um subcampo **`0`** (tipo `string`): digite ali o **mesmo e-mail do Passo 2.2**, tudo em **letras minúsculas** e sem espaços extras no começo ou no fim (ex.: `sindico@gmail.com`).
+5. Clique em **Salvar**.
+
+> **Como adicionar um subsíndico ou trocar de administrador depois:** volte em **Firestore → `config` → `admins`**, edite o array `emails` (adicione o novo e-mail no índice `1` ou troque o índice `0`) e clique em **Atualizar**. A permissão vale imediatamente!
+
+> **Nota técnica (regras de segurança):** usuários criados manualmente via *E-mail/senha* no Console nascem com `email_verified = false`. Por isso, `firestore.rules` valida `request.auth != null && request.auth.token.email != null` para permitir a leitura de `config/admins` e o acesso do administrador.
+
+---
+
+### Passo 2.4 — Como entrar como Administrador no aplicativo
+1. Acesse **https://organizavaga.web.app**.
+2. Logo abaixo do botão do Google, clique em **"Acesso do Administrador / Síndico"**.
+3. Digite o **e-mail** e a **senha** criados no Passo 2.2 e clique em **Entrar como Administrador**.
+4. O aplicativo abrirá direto no **Painel do Síndico**.
+
+### Passo 2.5 — Personalizar o Nome do Condomínio
 Você pode fazer isso de duas formas:
-- **Pelo aplicativo:** faça login em https://organizavaga.web.app → **Acesso do Administrador / Síndico** → aba **Planilha & Ciclo Anual** → preencha **Nome do Condomínio** e clique em **Salvar nome**.
+- **Pelo aplicativo:** no **Painel do Síndico** → aba **Planilha & Ciclo Anual** → preencha **Nome do Condomínio** e clique em **Salvar nome**.
 - **Pela Planilha Google:** preencha a linha `condominio;Nome do Prédio` no topo do CSV ou a célula `B2` da aba `Config` no Apps Script.
 
 ---
@@ -144,8 +187,9 @@ git push origin main
 
 | Sintoma | Causa provável | Como resolver |
 |---|---|---|
-| Login de admin diz *"não tem permissão em config/admins"* | Documento `config/admins` não existe ou e-mail está com letra maiúscula | Crie `config/admins` com array `emails` todo em minúsculas |
+| Login de admin diz *"não tem permissão em config/admins"* | Campo escrito `email` (no singular) em vez de `emails`, ID do documento diferente de `admins`, tipo `string` em vez de `array`, ou espaço extra no e-mail | Abra Firestore → `config` → `admins` (em *Visualização do painel*) e garanta o campo **`emails`** (array) com o e-mail em minúsculas e sem espaços |
 | Erro `auth/operation-not-allowed` no login | Provedor Google ou E-mail/Senha não foi ativado | Ative em Firebase Console → Authentication → Sign-in method |
 | Erro ao carregar link do Google Sheets | Planilha está privada | Em Compartilhar, mude para *"Qualquer pessoa com o link pode ver"* (ou cole o CSV direto) |
 | E-mails caindo no Spam | Primeiro envio via Gmail/Apps Script | Peça aos moradores no grupo para marcar o primeiro e-mail como *"Não é spam"* |
 | Morador vinculou o apartamento errado | Digitou número incorreto no 1º acesso | No Painel do Síndico → **Moradores & Vínculos** → clique em **Liberar vínculo** |
+
