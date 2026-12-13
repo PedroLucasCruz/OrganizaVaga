@@ -15,6 +15,20 @@ Este manual documenta, passo a passo, como o **OrganizaVaga** está publicado no
 | Índices (`firestore.indexes.json`) | **Publicados** | Otimiza consultas de histórico por ciclo |
 | Vínculo local do projeto | **Configurado** | `.firebaserc` (`default: organizavaga`) e `.env.local` (fora do Git) |
 
+### Atalhos Diretos do Console Firebase (`organizavaga`)
+| O que você quer fazer | Link direto |
+|---|---|
+| Abrir o aplicativo no ar (produção) | https://organizavaga.web.app |
+| Visão geral do projeto no Firebase | https://console.firebase.google.com/project/organizavaga/overview |
+| Ativar / editar métodos de login (Google e E-mail/senha) | https://console.firebase.google.com/project/organizavaga/authentication/providers |
+| Criar usuário admin ou redefinir senha | https://console.firebase.google.com/project/organizavaga/authentication/users |
+| Abrir o banco Firestore (coleções e dados) | https://console.firebase.google.com/project/organizavaga/firestore/databases/-default-/data |
+| Editar lista de administradores (`config/admins`) | https://console.firebase.google.com/project/organizavaga/firestore/databases/-default-/data/~2Fconfig~2Fadmins |
+| Consultar Regras de Segurança do Firestore | https://console.firebase.google.com/project/organizavaga/firestore/databases/-default-/rules |
+| Gerar chave de Conta de Serviço (para a Planilha Google) | https://console.firebase.google.com/project/organizavaga/settings/serviceaccounts/adminsdk |
+| Ver domínios e histórico de publicações (Hosting) | https://console.firebase.google.com/project/organizavaga/hosting/sites |
+| Configurações gerais e chaves Web SDK | https://console.firebase.google.com/project/organizavaga/settings/general |
+
 ---
 
 ## 2. Configurar Login e Credenciais de Administrador (Guia Passo a Passo)
