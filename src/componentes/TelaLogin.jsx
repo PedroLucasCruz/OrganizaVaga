@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Car, Eye, EyeOff, KeyRound, LogIn, ShieldCheck } from 'lucide-react';
 import {
-  ADMIN_INICIAL,
   adminLocalTemSenha,
   definirSenhaAdminLocal,
   entrarAdminComSenha,
@@ -13,7 +12,7 @@ import { firebaseConfigurado } from '../servicos/firebase.js';
 export default function TelaLogin({ nomeCondominio, onErro }) {
   const [emailDemo, setEmailDemo] = useState('');
   const [mostrarAdmin, setMostrarAdmin] = useState(false);
-  const [emailAdmin, setEmailAdmin] = useState(ADMIN_INICIAL);
+  const [emailAdmin, setEmailAdmin] = useState('');
   const [senhaAdmin, setSenhaAdmin] = useState('');
   const [confirmarSenha, setConfirmarSenha] = useState('');
   const [verSenha, setVerSenha] = useState(false);
@@ -175,6 +174,7 @@ export default function TelaLogin({ nomeCondominio, onErro }) {
                 id="email-admin"
                 type="email"
                 className="input"
+                placeholder="Ex.: sindico@condominio.com"
                 value={emailAdmin}
                 onChange={(e) => setEmailAdmin(e.target.value)}
                 required

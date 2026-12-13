@@ -13,7 +13,7 @@ service cloud.firestore {
     }
 
     // Lista de administradores configurável gratuitamente pelo Console do Firebase
-    // Crie o documento: config/admins com o campo emails: ["pedrocruz789987@gmail.com"]
+    // Crie o documento: config/admins com o campo emails: ["seu-email@gmail.com"]
     // Funciona tanto com Login Google quanto com E-mail e Senha cadastrados no Firebase Auth.
     function isAdmin() {
       return request.auth != null

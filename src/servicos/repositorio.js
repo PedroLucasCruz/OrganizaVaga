@@ -20,7 +20,6 @@ import depois2026 from '../dados/depois2026.json';
 import { GRUPOS_PADRAO } from '../motor/garagem.js';
 import { descreverPassoHumano } from '../motor/formatar.js';
 
-export const ADMIN_INICIAL = 'pedrocruz789987@gmail.com';
 export const NOME_CONDOMINIO_PADRAO = 'Condomínio Máximo Butantã';
 const CHAVE_LOCAL = 'organizavaga_local_v1';
 const CHAVE_SESSAO_LOCAL = 'organizavaga_sessao_v1';
@@ -79,13 +78,17 @@ export function adminLocalTemSenha() {
 
 export async function definirSenhaAdminLocal({ email, senha }) {
   const emailLimpo = String(email || '').trim().toLowerCase();
-  const local = lerLocal();
-  const admins = (local.admins || [ADMIN_INICIAL]).map((x) => x.toLowerCase());
-  if (!admins.includes(emailLimpo)) {
-    throw new Error('Este e-mail não está na lista de administradores.');
+  if (!emailLimpo || !emailLimpo.includes('@')) {
+    throw new Error('Informe um e-mail válido para o administrador.');
   }
   if (!senha || senha.length < 8) {
     throw new Error('A senha do administrador precisa ter pelo menos 8 caracteres.');
+  }
+  const local = lerLocal();
+  const adminsAtuais = (local.admins || []).map((x) => x.toLowerCase());
+  if (!adminsAtuais.includes(emailLimpo)) {
+    local.admins = [...adminsAtuais, emailLimpo];
+    salvarLocal(local);
   }
   const salt = gerarSaltHex();
   const hash = await derivarHashLocal(senha, salt);
@@ -198,7 +201,7 @@ function criarBancoLocalInicial() {
 
   return {
     nomeCondominio: NOME_CONDOMINIO_PADRAO,
-    admins: [ADMIN_INICIAL],
+    admins: [],
     unidades: {}, // apto -> { email, nome, telefone, vinculadoEm }
     ciclos: {
       '2026': {
@@ -219,7 +222,7 @@ function criarBancoLocalInicial() {
         ciclo: '2026',
         criadoEm: new Date().toISOString(),
         apto: 'SISTEMA',
-        email: ADMIN_INICIAL,
+        email: 'sistema',
         acao: 'ciclo_inicializado',
         antes: null,
         depois: '210 unidades carregadas (sorteio 10/12/2026)',
@@ -305,7 +308,7 @@ export async function entrarModoLocal({ email, nome }) {
   }
   // Bloqueia entrada de e-mail de administrador pelo fluxo de morador sem senha
   const local = lerLocal();
-  const admins = (local.admins || [ADMIN_INICIAL]).map((x) => x.toLowerCase());
+  const admins = (local.admins || []).map((x) => x.toLowerCase());
   if (admins.includes(emailLimpo)) {
     throw new Error('Este e-mail é de administrador. Use o acesso "Administrador / Síndico" com senha.');
   }
@@ -391,15 +394,15 @@ export async function verificarAdmin(email) {
   if (!e) return false;
   if (!firebaseConfigurado) {
     const local = lerLocal();
-    return (local.admins || [ADMIN_INICIAL]).map((x) => x.toLowerCase()).includes(e);
+    return (local.admins || []).map((x) => x.toLowerCase()).includes(e);
   }
   try {
     const snap = await getDoc(doc(db, 'config', 'admins'));
-    if (!snap.exists()) return e === ADMIN_INICIAL;
+    if (!snap.exists()) return false;
     const emails = snap.data().emails || [];
     return emails.map((x) => String(x).toLowerCase()).includes(e);
   } catch {
-    return e === ADMIN_INICIAL;
+    return false;
   }
 }
 

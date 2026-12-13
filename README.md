@@ -35,13 +35,13 @@ npm run dev
 ### 1. Criar projeto no Firebase
 1. Acesse https://console.firebase.google.com e crie um projeto no plano gratuito (**Spark**).
 2. Em **Authentication → Sign-in method**, ative os provedores **Google** (para moradores) e **E-mail/senha** (para o login com senha do administrador).
-3. Em **Authentication → Users → Adicionar usuário**, cadastre `pedrocruz789987@gmail.com` com a senha de administrador que você escolher (a senha fica protegida nos servidores do Firebase, nunca no código do app, e você pode trocar quando quiser).
+3. Em **Authentication → Users → Adicionar usuário**, cadastre o e-mail e a senha do administrador que você escolher (a senha fica protegida nos servidores do Firebase, nunca no código do app, e você pode trocar quando quiser).
 4. Em **Firestore Database**, crie o banco em modo de produção (região `southamerica-east1` — São Paulo).
 5. **Configurar a lista de administradores (editável de graça no console):**
    - No Firestore, clique em **Iniciar coleção**:
      - ID da coleção: `config`
      - ID do documento: `admins`
-     - Campo: `emails` (tipo **array**) → adicione `pedrocruz789987@gmail.com`
+     - Campo: `emails` (tipo **array**) → adicione o e-mail do administrador (ex.: `seu-email@gmail.com`)
    - Sempre que quiser trocar ou adicionar síndicos no futuro, basta editar esse documento no Console do Firebase — sem mexer no código!
 
 ### 2. Conectar o PWA ao Firebase
