@@ -88,10 +88,11 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow create, delete: if isAdmin();
 
-      // Morador autenticado só pode registrar confirmação/recusa dentro de confirmacoes
+      // Morador autenticado só pode registrar a própria confirmação/recusa dentro de confirmacoes (1 chave por vez)
       allow update: if isAdmin() || (
         isSignedIn()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmacoes'])
+        && request.resource.data.confirmacoes.diff(resource.data.confirmacoes).affectedKeys().size() <= 1
       );
     }
 

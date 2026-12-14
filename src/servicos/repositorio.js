@@ -482,11 +482,17 @@ export async function carregarEstadoCiclo(ano = '2026') {
     .map((d) => ({ id: d.id, ...d.data() }))
     .sort((a, b) => String(b.criadoEm || '').localeCompare(String(a.criadoEm || '')));
 
+  const gruposDoBanco = Array.isArray(cicloData.gruposObj)
+    ? cicloData.gruposObj.map((x) => x.vagas).filter(Array.isArray)
+    : Array.isArray(cicloData.grupos)
+      ? cicloData.grupos
+      : GRUPOS_PADRAO;
+
   return {
     ciclo: {
       ...cicloData,
       planilhaConfigurada: Boolean(cicloData.planilhaConfigurada) || Object.keys(situacoes).length > 0,
-      grupos: cicloData.grupos || GRUPOS_PADRAO,
+      grupos: gruposDoBanco,
       mapa: cicloData.mapa || criarMapaVazio(),
       vagasMeta: cicloData.vagasMeta || {},
     },
@@ -567,8 +573,16 @@ export async function vincularApartamento({ ano = '2026', apto, email, nome, vag
     return { ok: true, apto: aptoLimpo };
   }
 
-  // Modo Firestore com transação atômica
+  // Modo Firestore: 1) verifica se o e-mail já vinculou outro apto;
+  // 2) transação atômica em unidades/{apto} ("vale o primeiro a vincular");
+  // 3) só depois atualiza porteCarro/vagasAmigas em situacao/{apto} (quando ownsApto já é true!).
   try {
+    const jaTemOutro = await getDocs(query(collection(db, 'unidades'), where('email', '==', emailLimpo)));
+    const outroDoc = jaTemOutro.docs.find((d) => d.id !== aptoLimpo);
+    if (outroDoc) {
+      throw new Error(`Seu e-mail já está vinculado ao Apto ${outroDoc.id}.`);
+    }
+
     await runTransaction(db, async (tx) => {
       const sitRef = doc(db, 'ciclos', String(ano), 'situacao', aptoLimpo);
       const sitSnap = await tx.get(sitRef);
@@ -591,10 +605,12 @@ export async function vincularApartamento({ ano = '2026', apto, email, nome, vag
         },
         { merge: true }
       );
-      const updateSit = { porteCarro: porteLimpo };
-      if (amigasLimpas.length) updateSit.vagasAmigas = amigasLimpas;
-      tx.set(sitRef, updateSit, { merge: true });
     });
+
+    // Agora que unidades/{apto} já foi gravado, ownsApto(apto) passa nas regras do Firestore
+    const updateSit = { porteCarro: porteLimpo, atualizadoEm: new Date().toISOString() };
+    if (amigasLimpas.length) updateSit.vagasAmigas = amigasLimpas;
+    await updateDoc(doc(db, 'ciclos', String(ano), 'situacao', aptoLimpo), updateSit);
 
     await addDoc(collection(db, 'historico'), {
       ciclo: String(ano),
@@ -921,11 +937,11 @@ export async function criarOuImportarCiclo({
     { merge: true }
   );
 
-  // Grava em lotes de até 400 operações (limite do Firestore é 500)
+  // Grava em lotes de até 200 unidades (200 * 2 = 400 ops, seguro abaixo do limite de 500 do Firestore)
   const entradas = Object.entries(situacoes);
-  for (let i = 0; i < entradas.length; i += 350) {
+  for (let i = 0; i < entradas.length; i += 200) {
     const batch = writeBatch(db);
-    for (const [apto, sit] of entradas.slice(i, i + 350)) {
+    for (const [apto, sit] of entradas.slice(i, i + 200)) {
       batch.set(doc(db, 'ciclos', anoStr, 'situacao', apto), sit, { merge: true });
       if (telefones[apto]) {
         batch.set(doc(db, 'unidades', apto), { telefone: telefones[apto] }, { merge: true });
@@ -1359,13 +1375,14 @@ export async function salvarMapaCiclo({ ano = '2026', mapa, adminEmail }) {
   const vagasNoMapa = new Set(Object.keys(geo.vagasMeta));
   const cobreTodas = vagasCiclo.size > 0 && [...vagasCiclo].every((v) => vagasNoMapa.has(v));
 
+  // Firestore não permite arrays aninhados ([[...]]), por isso salvamos grupos como array de objetos { vagas: [...] }
   const payload = {
     mapa,
     vagasMeta: geo.vagasMeta,
     mapaAtualizadoEm: new Date().toISOString(),
   };
   if ((cobreTodas || vagasCiclo.size === 0) && geo.grupos.length > 0) {
-    payload.grupos = geo.grupos;
+    payload.gruposObj = geo.grupos.map((g) => ({ vagas: g }));
   }
 
   await setDoc(cicloRef, payload, { merge: true });

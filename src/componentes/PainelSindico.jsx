@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -83,6 +83,14 @@ export default function PainelSindico({
   // Importação e ciclo anual: se o ciclo atual ainda está vazio, sugere o próprio ano; senão sugere o próximo
   const temUnidadesNoCiclo = Object.keys(estadoCiclo?.situacoes || {}).length > 0;
   const [novoAno, setNovoAno] = useState(temUnidadesNoCiclo ? String(Number(cicloAtual) + 1) : String(cicloAtual));
+
+  useEffect(() => {
+    setNomeCondInput(nomeCondominio || '');
+  }, [nomeCondominio]);
+
+  useEffect(() => {
+    setNovoAno(temUnidadesNoCiclo ? String(Number(cicloAtual) + 1) : String(cicloAtual));
+  }, [cicloAtual, temUnidadesNoCiclo]);
   const [linkPlanilha, setLinkPlanilha] = useState(estadoCiclo?.ciclo?.linkPlanilha || '');
   const [textoCsv, setTextoCsv] = useState('');
   const [validacaoImport, setValidacaoImport] = useState(null);
@@ -1039,11 +1047,21 @@ export default function PainelSindico({
                   Ou cole os dados CSV/TSV da planilha:
                 </label>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button type="button" className="btn btn-outline btn-sm" onClick={handleBaixarModeloProximoAno}>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    disabled={!temUnidadesNoCiclo}
+                    onClick={handleBaixarModeloProximoAno}
+                  >
                     <Download size={16} />
                     Baixar modelo CSV ({novoAno})
                   </button>
-                  <button type="button" className="btn btn-outline btn-sm" onClick={handlePreencherExemploCompleto}>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    disabled={!temUnidadesNoCiclo}
+                    onClick={handlePreencherExemploCompleto}
+                  >
                     Carregar exemplo completo ({cicloAtual})
                   </button>
                 </div>

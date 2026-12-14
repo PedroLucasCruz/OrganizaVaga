@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -45,6 +45,13 @@ export default function EditorMapa({
 }) {
   const [mapa, setMapa] = useState(() => (mapaInicial?.andares?.length ? mapaInicial : criarMapaVazio()));
   const [andarId, setAndarId] = useState(() => (mapaInicial?.andares?.[0]?.id || 'terreo'));
+
+  useEffect(() => {
+    if (mapaInicial?.andares?.length) {
+      setMapa(mapaInicial);
+      setAndarId((cur) => (mapaInicial.andares.some((a) => a.id === cur) ? cur : mapaInicial.andares[0].id));
+    }
+  }, [mapaInicial]);
   const [modo, setModo] = useState('editar'); // 'editar' | 'ver_atual' | 'ver_destino'
   const [ferramentaAtiva, setFerramentaAtiva] = useState(null); // para toque/clique no celular
   const [blocoSelId, setBlocoSelId] = useState(null);
@@ -633,3 +640,4 @@ export default function EditorMapa({
     </div>
   );
 }
+
