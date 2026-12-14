@@ -110,6 +110,8 @@ Você pode fazer isso de duas formas:
 
 ## 3. Configurar Integração Segura com a Planilha Google (Opção B — R$ 0)
 
+> **Guia completo e ilustrado:** consulte **[MANUAL_PLANILHA_GOOGLE.md](./MANUAL_PLANILHA_GOOGLE.md)** para o passo a passo detalhado da Planilha Google, estrutura do `.json`, Propriedades de Script e solução de problemas.
+
 Para atualizar a planilha em tempo real (espelho do histórico + nome do condomínio + envio gratuito de e-mails de confirmação) **sem precisar do plano pago Blaze nem cartão de crédito**, usamos o **Google Apps Script** com uma **Conta de Serviço** do Firebase.
 
 > **Segurança das credenciais:** A chave privada da conta de serviço **nunca** vai para o código do PWA nem para o GitHub. Ela fica salva apenas nas **Propriedades de Script** (armazenamento privado do servidor do Google).
