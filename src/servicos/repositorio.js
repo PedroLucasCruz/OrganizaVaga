@@ -394,6 +394,36 @@ export async function salvarNomeCondominio({ nomeCondominio, adminEmail, ano = '
   return { ok: true, nomeCondominio: limpo };
 }
 
+export async function carregarStatusSincronizacao() {
+  if (!firebaseConfigurado) {
+    return {
+      status: 'local',
+      ultimaSyncEm: null,
+      planilhaNome: '',
+      planilhaUrl: '',
+      unidadesSincronizadas: 0,
+    };
+  }
+  try {
+    const snap = await getDoc(doc(db, 'config', 'sincronizacao'));
+    if (!snap.exists()) {
+      return { status: 'desconectado', ultimaSyncEm: null, planilhaNome: '', planilhaUrl: '', unidadesSincronizadas: 0 };
+    }
+    const d = snap.data();
+    return {
+      status: d.status || 'conectado',
+      ultimaSyncEm: d.ultimaSyncEm || null,
+      planilhaNome: d.planilhaNome || '',
+      planilhaUrl: d.planilhaUrl || '',
+      unidadesSincronizadas: Number(d.unidadesSincronizadas || 0),
+      historicoSincronizado: Number(d.historicoSincronizado || 0),
+      emailsEnviados: Number(d.emailsEnviados || 0),
+    };
+  } catch {
+    return { status: 'desconectado', ultimaSyncEm: null, planilhaNome: '', planilhaUrl: '', unidadesSincronizadas: 0 };
+  }
+}
+
 export async function verificarAdmin(email) {
   const e = String(email || '').toLowerCase();
   if (!e) return false;

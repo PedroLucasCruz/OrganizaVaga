@@ -40,10 +40,43 @@ function configurarGatilhoAutomatico() {
 
 function executarRotinaPeriodica() {
   sincronizarConfigCondominio();
-  sincronizarSituacao();
+  const qtdSituacao = sincronizarSituacao() || 0;
   sincronizarMapa();
-  sincronizarHistorico();
-  processarFilaDeEmails();
+  const qtdHist = sincronizarHistorico() || 0;
+  const qtdEmails = processarFilaDeEmails() || 0;
+  registrarHeartbeatSync_({ qtdSituacao, qtdHist, qtdEmails });
+}
+
+/**
+ * Grava em config/sincronizacao no Firestore o "sinal de vida" (heartbeat) da Planilha Google,
+ * para que o Painel do Síndico mostre em tempo real o semáforo verde de conexão, nome/link da planilha
+ * e data/hora exata da última sincronização.
+ */
+function registrarHeartbeatSync_(resumo) {
+  try {
+    const { projectId } = obterConfig_();
+    const token = obterTokenOAuth_();
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const docUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/config/sincronizacao`;
+    UrlFetchApp.fetch(docUrl, {
+      method: 'patch',
+      contentType: 'application/json',
+      headers: { Authorization: 'Bearer ' + token },
+      payload: JSON.stringify({
+        fields: {
+          status: { stringValue: 'conectado' },
+          ultimaSyncEm: { stringValue: new Date().toISOString() },
+          planilhaNome: { stringValue: ss.getName() },
+          planilhaUrl: { stringValue: ss.getUrl() },
+          unidadesSincronizadas: { integerValue: String(resumo.qtdSituacao || 0) },
+          historicoSincronizado: { integerValue: String(resumo.qtdHist || 0) },
+          emailsEnviados: { integerValue: String(resumo.qtdEmails || 0) },
+        },
+      }),
+    });
+  } catch (e) {
+    Logger.log('Erro ao registrar heartbeat: ' + e.message);
+  }
 }
 
 function lerArrayStrings_(fields, nome) {
@@ -137,6 +170,8 @@ function sincronizarSituacao() {
   if (!aba) aba = ss.insertSheet('Situacao');
   aba.clearContents();
   aba.getRange(1, 1, linhas.length, linhas[0].length).setValues(linhas);
+  registrarHeartbeatSync_({ qtdSituacao: linhas.length - 1, qtdHist: 0, qtdEmails: 0 });
+  return linhas.length - 1;
 }
 
 /**
@@ -342,6 +377,8 @@ function sincronizarHistorico() {
     novasLinhas.sort((a, b) => String(a[1]).localeCompare(String(b[1])));
     aba.getRange(aba.getLastRow() + 1, 1, novasLinhas.length, 8).setValues(novasLinhas);
   }
+  registrarHeartbeatSync_({ qtdSituacao: 0, qtdHist: novasLinhas.length, qtdEmails: 0 });
+  return novasLinhas.length;
 }
 
 /**
@@ -399,5 +436,6 @@ function processarFilaDeEmails() {
       Logger.log('Falha ao enviar para ' + para + ': ' + e.message);
     }
   }
+  return enviadosAgora;
 }
 

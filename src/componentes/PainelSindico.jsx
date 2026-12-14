@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
+  ExternalLink,
   FileSpreadsheet,
   FlaskConical,
   History,
@@ -55,6 +56,8 @@ export default function PainelSindico({
   cicloAtual,
   ciclosDisponiveis,
   estadoCiclo,
+  statusSync,
+  onRecarregarTudo,
   onTrocarCiclo,
   onSalvarNomeCondominio,
   onPublicarMutiroes,
@@ -110,6 +113,46 @@ export default function PainelSindico({
 
   const solicitacoesTroca = estadoCiclo?.solicitacoesTroca || [];
   const solicitacoesPendentes = solicitacoesTroca.filter((s) => s.status === 'pendente');
+
+  // Avalia status da conexão em tempo real com a Planilha Google (Apps Script)
+  const infoConexaoPlanilha = useMemo(() => {
+    if (!firebaseConfigurado) {
+      return {
+        cor: 'info',
+        titulo: 'Modo de teste local',
+        detalhe: 'Em produção (Firebase), este painel mostra o semáforo ao vivo da sincronização com sua Planilha Google.',
+      };
+    }
+    if (!statusSync?.ultimaSyncEm) {
+      return {
+        cor: 'warning',
+        titulo: 'Planilha Google (Apps Script) ainda não sincronizou',
+        detalhe:
+          'Ative "OrganizaVaga → Ativar sincronização automática (a cada 5 min)" na sua Planilha Google e clique em "Sincronizar Situação" para acender o sinal verde aqui.',
+      };
+    }
+    const diffMin = Math.max(0, Math.round((Date.now() - new Date(statusSync.ultimaSyncEm).getTime()) / 60000));
+    const dataFmt = new Date(statusSync.ultimaSyncEm).toLocaleString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    if (diffMin <= 15) {
+      return {
+        cor: 'success',
+        titulo: `Planilha Google conectada e sincronizada`,
+        detalhe: `Planilha "${statusSync.planilhaNome || 'Google Sheets'}" • Última sincronização: há ${diffMin} min (${dataFmt})`,
+        url: statusSync.planilhaUrl,
+      };
+    }
+    return {
+      cor: 'warning',
+      titulo: `Sincronização da Planilha atrasada (há ${diffMin} min)`,
+      detalhe: `Último sinal recebido em ${dataFmt} da planilha "${statusSync.planilhaNome || 'Google Sheets'}". Verifique o gatilho no Apps Script.`,
+      url: statusSync.planilhaUrl,
+    };
+  }, [statusSync]);
 
   const situacoes = estadoCiclo?.situacoes || {};
   const unidades = estadoCiclo?.unidades || {};
@@ -371,6 +414,66 @@ export default function PainelSindico({
 
         <div className="progress-bar" style={{ marginTop: 14 }}>
           <div className="progress-fill" style={{ width: `${metricas.pct}%` }} />
+        </div>
+
+        {/* Semáforo compacto de conexão com a Planilha Google */}
+        <div
+          style={{
+            marginTop: 12,
+            padding: '10px 12px',
+            borderRadius: 10,
+            border: '1.5px solid',
+            borderColor:
+              infoConexaoPlanilha.cor === 'success'
+                ? '#86EFAC'
+                : infoConexaoPlanilha.cor === 'warning'
+                  ? '#FCD34D'
+                  : '#93C5FD',
+            background:
+              infoConexaoPlanilha.cor === 'success'
+                ? '#F0FDF4'
+                : infoConexaoPlanilha.cor === 'warning'
+                  ? '#FFFBEB'
+                  : '#EFF6FF',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ fontSize: 14 }}>
+            <strong style={{ display: 'block', color: '#0F172A' }}>
+              {infoConexaoPlanilha.cor === 'success' ? '🟢 ' : infoConexaoPlanilha.cor === 'warning' ? '🟡 ' : '🔵 '}
+              {infoConexaoPlanilha.titulo}
+            </strong>
+            <span style={{ color: '#334155' }}>{infoConexaoPlanilha.detalhe}</span>
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {infoConexaoPlanilha.url && (
+              <a
+                href={infoConexaoPlanilha.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-outline btn-sm"
+                style={{ minHeight: 36, fontSize: 13, padding: '4px 10px' }}
+              >
+                <ExternalLink size={14} />
+                Abrir Planilha
+              </a>
+            )}
+            {onRecarregarTudo && (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                style={{ minHeight: 36, fontSize: 13, padding: '4px 10px' }}
+                onClick={onRecarregarTudo}
+              >
+                <RefreshCw size={14} />
+                Atualizar status
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

@@ -6,6 +6,7 @@ import {
   atualizarVagasAmigasAdmin,
   carregarConfigGeral,
   carregarEstadoCiclo,
+  carregarStatusSincronizacao,
   confirmarMutirao,
   criarOuImportarCiclo,
   desfazerVinculo,
@@ -43,6 +44,7 @@ export default function App() {
   const [cicloAtual, setCicloAtual] = useState('2026');
   const [ciclosDisponiveis, setCiclosDisponiveis] = useState([]);
   const [estadoCiclo, setEstadoCiclo] = useState(null);
+  const [statusSync, setStatusSync] = useState(null);
   const [abaMorador, setAbaMorador] = useState('plano');
   const [ocupado, setOcupado] = useState(false);
   const [toast, setToast] = useState('');
@@ -79,8 +81,9 @@ export default function App() {
         setCicloAtual(anoUsar);
       }
 
-      const estado = await carregarEstadoCiclo(anoUsar);
+      const [estado, sync] = await Promise.all([carregarEstadoCiclo(anoUsar), carregarStatusSincronizacao()]);
       setEstadoCiclo(estado);
+      setStatusSync(sync);
     },
     [cicloAtual]
   );
@@ -300,6 +303,8 @@ export default function App() {
           cicloAtual={cicloAtual}
           ciclosDisponiveis={ciclosDisponiveis}
           estadoCiclo={estadoCiclo}
+          statusSync={statusSync}
+          onRecarregarTudo={() => recarregarDados(cicloAtual)}
           onTrocarCiclo={async (novo) => {
             setCicloAtual(novo);
             await recarregarDados(novo);
