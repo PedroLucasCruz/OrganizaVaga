@@ -144,6 +144,7 @@ export function parsearPlanilhaCSV(texto, partidaPadrao = null) {
   const idxTel = acharColuna(['telefone', 'celular', 'whatsapp', 'contato', 'fone']);
   const idxStatus = acharColuna(['status', 'concluido', 'concluida', 'jatrocou', 'trocou']);
   const idxAmiga = acharColuna(['vagaamiga', 'amiga', 'aptoamigo', 'amigo', 'vagasamigas']);
+  const idxPlaca = acharColuna(['placa', 'placaveiculo', 'placacarro', 'veiculo']);
   const idxCond = acharColuna(['condominio', 'nomecondominio', 'predio', 'empreendimento']);
 
   const usaPartidaPadrao = idxAntes === -1 && partidaPadrao && Object.keys(partidaPadrao).length > 0;
@@ -151,7 +152,7 @@ export function parsearPlanilhaCSV(texto, partidaPadrao = null) {
     erros.push(
       'Cabeçalho obrigatório não encontrado. Use colunas: unidade, vaga_atual e vaga_destino (ou apenas unidade e vaga_destino para aproveitar a partida do ciclo atual).'
     );
-    return { ok: false, erros, avisos, antes: {}, depois: {}, telefones: {}, concluidas: [], vagasAmigas: {}, nomeCondominio };
+    return { ok: false, erros, avisos, antes: {}, depois: {}, telefones: {}, concluidas: [], vagasAmigas: {}, placas: {}, nomeCondominio };
   }
 
   if (usaPartidaPadrao) {
@@ -163,6 +164,7 @@ export function parsearPlanilhaCSV(texto, partidaPadrao = null) {
   const telefones = {};
   const concluidas = [];
   const vagasAmigas = {};
+  const placas = {};
 
   for (let i = idxCabecalho + 1; i < linhas.length; i++) {
     const cols = splitLinha(linhas[i], sep);
@@ -212,6 +214,11 @@ export function parsearPlanilhaCSV(texto, partidaPadrao = null) {
         .filter(Boolean);
       if (lista.length) vagasAmigas[apto] = lista;
     }
+
+    if (idxPlaca !== -1 && cols[idxPlaca]) {
+      const p = cols[idxPlaca].trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 10);
+      if (p) placas[apto] = p;
+    }
   }
 
   return {
@@ -223,6 +230,7 @@ export function parsearPlanilhaCSV(texto, partidaPadrao = null) {
     telefones,
     concluidas,
     vagasAmigas,
+    placas,
     nomeCondominio,
   };
 }

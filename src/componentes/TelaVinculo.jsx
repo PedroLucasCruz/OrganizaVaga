@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, CheckCircle2, Clock, RefreshCw, Users } from 'lucide-react';
 import { descreverVaga, indexarGaragem } from '../motor/garagem.js';
 import { formatarVagaHumana } from '../motor/formatar.js';
@@ -16,6 +16,7 @@ export default function TelaVinculo({
 }) {
   const [apto, setApto] = useState('');
   const [porteCarro, setPorteCarro] = useState('medio');
+  const [placa, setPlaca] = useState('');
   const [amigasSelecionadas, setAmigasSelecionadas] = useState([]);
   const [vagaAmigaManual, setVagaAmigaManual] = useState('');
   const [erro, setErro] = useState('');
@@ -38,6 +39,10 @@ export default function TelaVinculo({
 
   const sitSelecionada = situacoes?.[aptoLimpo] || null;
   const semListaImportada = !planilhaConfigurada || aptosOrdenados.length === 0;
+
+  useEffect(() => {
+    setPlaca(sitSelecionada?.placa || '');
+  }, [aptoLimpo, sitSelecionada?.placa]);
 
   // Sugere automaticamente vizinhos que dividem a mesma dupla/tripla na vaga atual ou na vaga nova
   const vizinhosSugeridos = useMemo(() => {
@@ -110,6 +115,7 @@ export default function TelaVinculo({
       apto: aptoLimpo,
       vagasAmigas: amigasSelecionadas,
       porteCarro,
+      placa: placa || sitSelecionada?.placa || '',
     });
     if (!res.ok) {
       setErro(res.erro || 'Não foi possível vincular este apartamento.');
@@ -239,7 +245,7 @@ export default function TelaVinculo({
                   </div>
                 </div>
               </div>
-              <div className="field" style={{ marginTop: 14, marginBottom: 0 }}>
+              <div className="field" style={{ marginTop: 14, marginBottom: 12 }}>
                 <label htmlFor="porte-carro-vinculo">Tamanho do seu veículo</label>
                 <select
                   id="porte-carro-vinculo"
@@ -255,6 +261,22 @@ export default function TelaVinculo({
                 </select>
                 <div className="help-text">
                   Usado para evitar que carros grandes/SUV fiquem em vagas estreitas ao lado de parede.
+                </div>
+              </div>
+
+              <div className="field" style={{ marginBottom: 0 }}>
+                <label htmlFor="placa-vinculo">Placa do veículo (opcional)</label>
+                <input
+                  id="placa-vinculo"
+                  type="text"
+                  className="input"
+                  maxLength={10}
+                  placeholder="Ex.: ABC1D23 ou ABC-1234"
+                  value={placa}
+                  onChange={(e) => setPlaca(e.target.value.toUpperCase())}
+                />
+                <div className="help-text">
+                  Ajuda a identificar qual veículo está estacionado em cada vaga no mapa da garagem.
                 </div>
               </div>
             </div>

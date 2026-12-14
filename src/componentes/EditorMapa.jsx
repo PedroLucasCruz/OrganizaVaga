@@ -528,10 +528,29 @@ export default function EditorMapa({
                               {v.porte === 'ampla' && <span title="Vaga ampla (boa para SUV)">⭐</span>}
                             </div>
                             {modo !== 'editar' && (
-                              <div className={`mapa-slot-apto ${vinculado ? 'vinc' : ''}`}>
-                                {sit ? `Apto ${sit.apto}` : 'Livre'}
-                                {alertaSuv && ' ⚠️'}
-                              </div>
+                              <>
+                                <div className={`mapa-slot-apto ${vinculado ? 'vinc' : ''}`}>
+                                  {sit ? `Apto ${sit.apto}` : 'Livre'}
+                                  {alertaSuv && ' ⚠️'}
+                                </div>
+                                {sit?.placa && (
+                                  <div
+                                    style={{
+                                      fontSize: 10,
+                                      fontFamily: 'ui-monospace, Consolas, monospace',
+                                      fontWeight: 700,
+                                      color: '#1E293B',
+                                      background: '#E2E8F0',
+                                      borderRadius: 4,
+                                      padding: '1px 4px',
+                                      marginTop: 2,
+                                      display: 'inline-block',
+                                    }}
+                                  >
+                                    {sit.placa}
+                                  </div>
+                                )}
+                              </>
                             )}
                           </div>
                         );

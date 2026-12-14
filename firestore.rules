@@ -77,7 +77,7 @@ service cloud.firestore {
           && request.resource.data.vagaDestino == resource.data.vagaDestino
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'estado', 'vagaAtual', 'janelas', 'carroForaJanelas',
-            'horaChegada', 'dataVolta', 'podeContatar', 'vagasAmigas', 'porteCarro', 'atualizadoEm'
+            'horaChegada', 'dataVolta', 'podeContatar', 'vagasAmigas', 'porteCarro', 'placa', 'atualizadoEm'
           ])
         );
       }

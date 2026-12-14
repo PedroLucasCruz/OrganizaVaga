@@ -246,12 +246,14 @@ export default function PainelSindico({
   function handleBaixarModeloProximoAno() {
     const linhas = [
       `condominio;${nomeCondInput || nomeCondominio}`,
-      'unidade;vaga_atual;vaga_destino;telefone;concluido;vaga_amiga',
+      'unidade;vaga_atual;vaga_destino;telefone;concluido;vaga_amiga;placa',
     ];
     const aptos = Object.keys(situacoes).sort((a, b) => Number(a) - Number(b));
     for (const a of aptos) {
       const s = situacoes[a];
-      linhas.push([a, s.vagaAtual, '', unidades[a]?.telefone || '', 'nao', (s.vagasAmigas || []).join('|')].join(';'));
+      linhas.push(
+        [a, s.vagaAtual, '', unidades[a]?.telefone || '', 'nao', (s.vagasAmigas || []).join('|'), s.placa || ''].join(';')
+      );
     }
     baixarTexto(`modelo_ciclo_${novoAno}.csv`, linhas.join('\n'));
     onToast(`Modelo CSV baixado com o nome do condomínio e vagas atuais de ${cicloAtual}. Preencha vaga_destino no Google Sheets e importe!`);
@@ -260,12 +262,22 @@ export default function PainelSindico({
   function handlePreencherExemploCompleto() {
     const linhas = [
       `condominio;${nomeCondInput || nomeCondominio}`,
-      'unidade;vaga_atual;vaga_destino;telefone;concluido;vaga_amiga',
+      'unidade;vaga_atual;vaga_destino;telefone;concluido;vaga_amiga;placa',
     ];
     const aptos = Object.keys(situacoes).sort((a, b) => Number(a) - Number(b));
     for (const a of aptos) {
       const s = situacoes[a];
-      linhas.push([a, s.vagaAtual, s.vagaDestino, unidades[a]?.telefone || '', s.estado === 'concluido' ? 'sim' : 'nao', (s.vagasAmigas || []).join('|')].join(';'));
+      linhas.push(
+        [
+          a,
+          s.vagaAtual,
+          s.vagaDestino,
+          unidades[a]?.telefone || '',
+          s.estado === 'concluido' ? 'sim' : 'nao',
+          (s.vagasAmigas || []).join('|'),
+          s.placa || '',
+        ].join(';')
+      );
     }
     const csv = linhas.join('\n');
     setTextoCsv(csv);
@@ -307,6 +319,7 @@ export default function PainelSindico({
           s.apto.toLowerCase().includes(q) ||
           String(s.vagaAtual).toLowerCase().includes(q) ||
           String(s.vagaDestino).toLowerCase().includes(q) ||
+          String(s.placa || '').toLowerCase().includes(q) ||
           email.includes(q)
         );
       })
@@ -1168,7 +1181,7 @@ export default function PainelSindico({
               type="search"
               className="input"
               style={{ flex: 1, minWidth: 200, minHeight: 46 }}
-              placeholder="Buscar por apto, vaga ou e-mail..."
+              placeholder="Buscar por apto, vaga, placa ou e-mail..."
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
             />
@@ -1199,6 +1212,7 @@ export default function PainelSindico({
                 <tr>
                   <th>Apto</th>
                   <th>Vaga</th>
+                  <th>Placa</th>
                   <th>Status</th>
                   <th>Vaga Amiga</th>
                   <th>E-mail vinculado</th>
@@ -1216,6 +1230,9 @@ export default function PainelSindico({
                       </td>
                       <td>
                         {formatarVagaHumana(s.vagaAtual, grupos).titulo} → {formatarVagaHumana(s.vagaDestino, grupos).titulo}
+                      </td>
+                      <td style={{ fontFamily: 'ui-monospace, Consolas, monospace', fontSize: 13 }}>
+                        {s.placa || '—'}
                       </td>
                       <td>
                         <span

@@ -23,12 +23,14 @@ export default function TelaDisponibilidade({
   const [podeContatar, setPodeContatar] = useState(Boolean(situacao?.podeContatar));
   const [vagasAmigas, setVagasAmigas] = useState(situacao?.vagasAmigas || []);
   const [porteCarro, setPorteCarro] = useState(situacao?.porteCarro || 'medio');
+  const [placa, setPlaca] = useState(situacao?.placa || '');
   const [novaAmiga, setNovaAmiga] = useState('');
 
   useEffect(() => {
     setVagasAmigas(situacao?.vagasAmigas || []);
     setPorteCarro(situacao?.porteCarro || 'medio');
-  }, [situacao?.vagasAmigas, situacao?.porteCarro]);
+    setPlaca(situacao?.placa || '');
+  }, [situacao?.vagasAmigas, situacao?.porteCarro, situacao?.placa]);
 
   function toggleLista(setter, id) {
     setter((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -52,6 +54,7 @@ export default function TelaDisponibilidade({
       podeContatar: estado === 'ausente' ? podeContatar : false,
       vagasAmigas,
       porteCarro,
+      placa,
     });
   }
 
@@ -259,7 +262,7 @@ export default function TelaDisponibilidade({
       </div>
 
       <div className="card">
-        <div className="field" style={{ marginBottom: 0 }}>
+        <div className="field">
           <label htmlFor="porte-carro-disp">Tamanho do seu veículo</label>
           <select
             id="porte-carro-disp"
@@ -275,6 +278,22 @@ export default function TelaDisponibilidade({
           </select>
           <div className="help-text">
             Ajuda nos sorteios e trocas para carros grandes/SUV não caírem em vagas estreitas/parede.
+          </div>
+        </div>
+
+        <div className="field" style={{ marginBottom: 0 }}>
+          <label htmlFor="placa-disp">Placa do veículo (opcional)</label>
+          <input
+            id="placa-disp"
+            type="text"
+            className="input"
+            maxLength={10}
+            placeholder="Ex.: ABC1D23 ou ABC-1234"
+            value={placa}
+            onChange={(e) => setPlaca(e.target.value.toUpperCase())}
+          />
+          <div className="help-text">
+            Aparece no mapa geral das vagas para facilitar identificar o veículo na garagem.
           </div>
         </div>
       </div>

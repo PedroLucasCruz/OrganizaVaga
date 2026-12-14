@@ -197,6 +197,7 @@ function criarBancoLocalInicial() {
       dataVolta: '',
       podeContatar: false,
       vagasAmigas: [],
+      placa: '',
     };
   }
 
@@ -519,11 +520,20 @@ export async function acharAptoDoEmail(email, unidades) {
  * Vincula apartamento ao e-mail do morador (transação: vale o primeiro a vincular).
  * Também permite informar vagas amigas logo no primeiro login.
  */
-export async function vincularApartamento({ ano = '2026', apto, email, nome, vagasAmigas = [], porteCarro = 'medio' }) {
+export async function vincularApartamento({
+  ano = '2026',
+  apto,
+  email,
+  nome,
+  vagasAmigas = [],
+  porteCarro = 'medio',
+  placa = '',
+}) {
   const aptoLimpo = String(apto || '').trim();
   const emailLimpo = String(email || '').trim().toLowerCase();
   const amigasLimpas = (vagasAmigas || []).map((x) => String(x).trim().toUpperCase()).filter(Boolean);
   const porteLimpo = ['pequeno', 'medio', 'grande'].includes(porteCarro) ? porteCarro : 'medio';
+  const placaLimpa = String(placa || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 10);
 
   if (!aptoLimpo) return { ok: false, erro: 'Digite o número do seu apartamento.' };
 
@@ -561,6 +571,7 @@ export async function vincularApartamento({ ano = '2026', apto, email, nome, vag
       ciclo.situacoes[aptoLimpo].vagasAmigas = amigasLimpas;
     }
     ciclo.situacoes[aptoLimpo].porteCarro = porteLimpo;
+    if (placaLimpa) ciclo.situacoes[aptoLimpo].placa = placaLimpa;
     registrarHistoricoLocal(local, {
       ciclo: ano,
       apto: aptoLimpo,
@@ -610,6 +621,7 @@ export async function vincularApartamento({ ano = '2026', apto, email, nome, vag
     // Agora que unidades/{apto} já foi gravado, ownsApto(apto) passa nas regras do Firestore
     const updateSit = { porteCarro: porteLimpo, atualizadoEm: new Date().toISOString() };
     if (amigasLimpas.length) updateSit.vagasAmigas = amigasLimpas;
+    if (placaLimpa) updateSit.placa = placaLimpa;
     await updateDoc(doc(db, 'ciclos', String(ano), 'situacao', aptoLimpo), updateSit);
 
     await addDoc(collection(db, 'historico'), {
@@ -641,6 +653,7 @@ export async function salvarDisponibilidade({ ano = '2026', apto, email, dados }
       ? dados.vagasAmigas.map((x) => String(x).trim().toUpperCase()).filter(Boolean)
       : [],
     porteCarro: ['pequeno', 'medio', 'grande'].includes(dados.porteCarro) ? dados.porteCarro : 'medio',
+    placa: String(dados.placa || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 10),
     atualizadoEm: new Date().toISOString(),
   };
 
@@ -864,6 +877,7 @@ export async function criarOuImportarCiclo({
   telefones = {},
   concluidas = [],
   vagasAmigas = {},
+  placas = {},
   linkPlanilha = '',
   nomeCondominio = '',
   adminEmail,
@@ -887,6 +901,7 @@ export async function criarOuImportarCiclo({
       dataVolta: '',
       podeContatar: false,
       vagasAmigas: vagasAmigas[apto] || [],
+      placa: placas[apto] || '',
     };
   }
 
@@ -1297,7 +1312,7 @@ export function gerarCsvSituacao(situacoes, unidades, nomeCondominio = '') {
   if (nomeCondominio) {
     linhas.push(`condominio;${nomeCondominio}`);
   }
-  linhas.push('unidade;vaga_atual;vaga_destino;status;vagas_amigas;porte_carro;email_vinculado;telefone;data_volta');
+  linhas.push('unidade;vaga_atual;vaga_destino;status;vagas_amigas;porte_carro;placa;email_vinculado;telefone;data_volta');
   const aptos = Object.keys(situacoes || {}).sort((a, b) => Number(a) - Number(b));
   for (const a of aptos) {
     const s = situacoes[a];
@@ -1310,6 +1325,7 @@ export function gerarCsvSituacao(situacoes, unidades, nomeCondominio = '') {
         s.estado,
         (s.vagasAmigas || []).join('|'),
         s.porteCarro || 'medio',
+        s.placa || '',
         u.email || '',
         u.telefone || '',
         s.dataVolta || '',

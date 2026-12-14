@@ -190,3 +190,4 @@ export function importarMapaDeCsv(texto) {
   if (!andares.length) return { ok: false, erro: 'Nenhum bloco válido encontrado no CSV de mapa.' };
   return { ok: true, mapa: { versao: 1, andares } };
 }
+

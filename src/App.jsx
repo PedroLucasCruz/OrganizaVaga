@@ -149,7 +149,7 @@ export default function App() {
     });
   }, [meuApto, estadoCiclo]);
 
-  async function handleVincular({ apto, vagasAmigas, porteCarro }) {
+  async function handleVincular({ apto, vagasAmigas, porteCarro, placa }) {
     setOcupado(true);
     try {
       const res = await vincularApartamento({
@@ -159,6 +159,7 @@ export default function App() {
         nome: sessao.nome,
         vagasAmigas,
         porteCarro,
+        placa,
       });
       if (res.ok) {
         await recarregarDados(cicloAtual);
