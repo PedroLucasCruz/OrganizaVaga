@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, Users } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, Users } from 'lucide-react';
 import { descreverVaga, indexarGaragem } from '../motor/garagem.js';
+import { formatarVagaHumana } from '../motor/formatar.js';
 
 export default function TelaVinculo({
   sessao,
+  cicloAtual,
   situacoes,
   grupos,
   onVincular,
@@ -19,8 +21,18 @@ export default function TelaVinculo({
     [situacoes]
   );
 
-  const aptoLimpo = apto.trim();
+  // Normaliza o que o morador digita ("Apto 302", "0302", " 302 " -> "302")
+  const aptoLimpo = useMemo(() => {
+    const bruto = apto.trim().replace(/^apto\.?\s*/i, '');
+    if (!bruto) return '';
+    if (situacoes?.[bruto]) return bruto;
+    const semZeroEsq = bruto.replace(/^0+/, '');
+    if (semZeroEsq && situacoes?.[semZeroEsq]) return semZeroEsq;
+    return bruto;
+  }, [apto, situacoes]);
+
   const sitSelecionada = situacoes?.[aptoLimpo] || null;
+  const semListaImportada = aptosOrdenados.length === 0;
 
   // Sugere automaticamente vizinhos que dividem a mesma dupla/tripla na vaga atual ou na vaga nova
   const vizinhosSugeridos = useMemo(() => {
@@ -75,8 +87,18 @@ export default function TelaVinculo({
   async function handleConfirmar(e) {
     e.preventDefault();
     setErro('');
+    if (semListaImportada) {
+      setErro(
+        `A lista de apartamentos do Ciclo ${cicloAtual || ''} ainda não foi importada pelo síndico. Peça ao administrador para importar a planilha no Painel do Síndico.`
+      );
+      return;
+    }
+    if (!aptoLimpo) {
+      setErro('Digite o número do seu apartamento.');
+      return;
+    }
     if (!sitSelecionada) {
-      setErro('Escolha um número de apartamento válido da lista.');
+      setErro(`Apartamento "${aptoLimpo}" não foi encontrado na lista deste ciclo. Confira o número e tente novamente.`);
       return;
     }
     const res = await onVincular({
@@ -99,6 +121,19 @@ export default function TelaVinculo({
           Você entrou como <strong>{sessao.email}</strong>. Informe seu apartamento para ver sua vaga.
         </p>
 
+        {semListaImportada && (
+          <div className="status-box warning" style={{ padding: 14, marginBottom: 16 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <AlertTriangle size={20} />
+              <strong>Aguardando importação da planilha</strong>
+            </div>
+            <div style={{ fontSize: 15 }}>
+              A lista de apartamentos ainda não foi carregada no sistema pelo síndico. Assim que a planilha for
+              importada no Painel do Síndico, seu apartamento aparecerá aqui automaticamente.
+            </div>
+          </div>
+        )}
+
         <div className="field">
           <label htmlFor="campo-apto">Número do apartamento</label>
           <input
@@ -120,7 +155,13 @@ export default function TelaVinculo({
             ))}
           </datalist>
           <div className="help-text">
-            Apenas o primeiro morador a vincular fica dono deste apartamento no app.
+            {aptoLimpo && !sitSelecionada && !semListaImportada ? (
+              <span style={{ color: '#B91C1C', fontWeight: 700 }}>
+                Apartamento {aptoLimpo} não encontrado na lista. Confira o número digitado.
+              </span>
+            ) : (
+              'Apenas o primeiro morador a vincular fica dono deste apartamento no app.'
+            )}
           </div>
         </div>
 
@@ -133,7 +174,9 @@ export default function TelaVinculo({
               <div className="vaga-compare">
                 <div className="vaga-box">
                   <div className="vaga-label">Vaga Hoje</div>
-                  <div className="vaga-numero">{sitSelecionada.vagaAtual}</div>
+                  <div className="vaga-numero" style={{ fontSize: String(sitSelecionada.vagaAtual).length > 4 ? 24 : 38 }}>
+                    {formatarVagaHumana(sitSelecionada.vagaAtual, grupos).titulo}
+                  </div>
                   <div className="vaga-meta">
                     {infoAtual.andar} • {infoAtual.tipo}
                   </div>
@@ -141,7 +184,9 @@ export default function TelaVinculo({
                 <ArrowRight size={28} color="#1D4ED8" />
                 <div className="vaga-box dest">
                   <div className="vaga-label">Nova Vaga</div>
-                  <div className="vaga-numero">{sitSelecionada.vagaDestino}</div>
+                  <div className="vaga-numero" style={{ fontSize: String(sitSelecionada.vagaDestino).length > 4 ? 24 : 38 }}>
+                    {formatarVagaHumana(sitSelecionada.vagaDestino, grupos).titulo}
+                  </div>
                   <div className="vaga-meta">
                     {infoDestino.andar} • {infoDestino.tipo}
                   </div>
@@ -229,7 +274,7 @@ export default function TelaVinculo({
         <button
           type="submit"
           className="btn btn-primary btn-full"
-          disabled={!sitSelecionada || salvando}
+          disabled={!aptoLimpo || salvando}
         >
           <CheckCircle2 size={22} />
           {salvando ? 'Salvando...' : 'Confirmar meu apartamento'}

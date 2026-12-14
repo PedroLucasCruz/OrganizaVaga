@@ -62,14 +62,21 @@ export default function App() {
 
   const recarregarDados = useCallback(
     async (anoAlvo = cicloAtual) => {
-      const [lista, estado, cfg] = await Promise.all([
-        listarCiclos(),
-        carregarEstadoCiclo(anoAlvo),
-        carregarConfigGeral(),
-      ]);
+      const [lista, cfg] = await Promise.all([listarCiclos(), carregarConfigGeral()]);
       setCiclosDisponiveis(lista);
-      setEstadoCiclo(estado);
       if (cfg?.nomeCondominio) setNomeCondominio(cfg.nomeCondominio);
+
+      // Se o ciclo selecionado ainda não existe no banco mas já existe um ciclo ativo, escolhe automaticamente o ativo
+      let anoUsar = anoAlvo;
+      const existeNaLista = lista.some((c) => String(c.ano) === String(anoAlvo));
+      if (!existeNaLista && lista.length > 0) {
+        const ativo = lista.find((c) => c.status !== 'encerrado') || lista[0];
+        anoUsar = String(ativo.ano);
+        setCicloAtual(anoUsar);
+      }
+
+      const estado = await carregarEstadoCiclo(anoUsar);
+      setEstadoCiclo(estado);
     },
     [cicloAtual]
   );
@@ -372,6 +379,7 @@ export default function App() {
       ) : !meuApto ? (
         <TelaVinculo
           sessao={sessao}
+          cicloAtual={cicloAtual}
           situacoes={estadoCiclo.situacoes}
           grupos={estadoCiclo.ciclo?.grupos}
           onVincular={handleVincular}

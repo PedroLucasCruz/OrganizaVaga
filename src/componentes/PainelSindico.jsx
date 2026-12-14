@@ -75,8 +75,9 @@ export default function PainelSindico({
   const [calculando, setCalculando] = useState(false);
   const [mutiraoAberto, setMutiraoAberto] = useState(null);
 
-  // Importação e ciclo anual
-  const [novoAno, setNovoAno] = useState(String(Number(cicloAtual) + 1));
+  // Importação e ciclo anual: se o ciclo atual ainda está vazio, sugere o próprio ano; senão sugere o próximo
+  const temUnidadesNoCiclo = Object.keys(estadoCiclo?.situacoes || {}).length > 0;
+  const [novoAno, setNovoAno] = useState(temUnidadesNoCiclo ? String(Number(cicloAtual) + 1) : String(cicloAtual));
   const [linkPlanilha, setLinkPlanilha] = useState(estadoCiclo?.ciclo?.linkPlanilha || '');
   const [textoCsv, setTextoCsv] = useState('');
   const [validacaoImport, setValidacaoImport] = useState(null);
