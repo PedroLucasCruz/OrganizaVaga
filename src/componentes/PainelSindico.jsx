@@ -440,66 +440,6 @@ export default function PainelSindico({
         <div className="progress-bar" style={{ marginTop: 14 }}>
           <div className="progress-fill" style={{ width: `${metricas.pct}%` }} />
         </div>
-
-        {/* Semáforo compacto de conexão com a Planilha Google */}
-        <div
-          style={{
-            marginTop: 12,
-            padding: '10px 12px',
-            borderRadius: 10,
-            border: '1.5px solid',
-            borderColor:
-              infoConexaoPlanilha.cor === 'success'
-                ? '#86EFAC'
-                : infoConexaoPlanilha.cor === 'warning'
-                  ? '#FCD34D'
-                  : '#93C5FD',
-            background:
-              infoConexaoPlanilha.cor === 'success'
-                ? '#F0FDF4'
-                : infoConexaoPlanilha.cor === 'warning'
-                  ? '#FFFBEB'
-                  : '#EFF6FF',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 10,
-            flexWrap: 'wrap',
-          }}
-        >
-          <div style={{ fontSize: 14 }}>
-            <strong style={{ display: 'block', color: '#0F172A' }}>
-              {infoConexaoPlanilha.cor === 'success' ? '🟢 ' : infoConexaoPlanilha.cor === 'warning' ? '🟡 ' : '🔵 '}
-              {infoConexaoPlanilha.titulo}
-            </strong>
-            <span style={{ color: '#334155' }}>{infoConexaoPlanilha.detalhe}</span>
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {infoConexaoPlanilha.url && (
-              <a
-                href={infoConexaoPlanilha.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-outline btn-sm"
-                style={{ minHeight: 36, fontSize: 13, padding: '4px 10px' }}
-              >
-                <ExternalLink size={14} />
-                Abrir Planilha
-              </a>
-            )}
-            {onRecarregarTudo && (
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                style={{ minHeight: 36, fontSize: 13, padding: '4px 10px' }}
-                onClick={onRecarregarTudo}
-              >
-                <RefreshCw size={14} />
-                Atualizar status
-              </button>
-            )}
-          </div>
-        </div>
       </div>
 
       {/* Cards de métricas reais */}
@@ -1105,6 +1045,64 @@ export default function PainelSindico({
       {/* ABA 3: PLANILHA E CICLO ANUAL */}
       {aba === 'planilha' && (
         <>
+          {/* Semáforo de conexão com a Planilha Google */}
+          <div
+            className="card"
+            style={{
+              padding: '14px 16px',
+              borderColor:
+                infoConexaoPlanilha.cor === 'success'
+                  ? '#86EFAC'
+                  : infoConexaoPlanilha.cor === 'warning'
+                    ? '#FCD34D'
+                    : '#93C5FD',
+              background:
+                infoConexaoPlanilha.cor === 'success'
+                  ? '#F0FDF4'
+                  : infoConexaoPlanilha.cor === 'warning'
+                    ? '#FFFBEB'
+                    : '#EFF6FF',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ fontSize: 14, flex: '1 1 260px' }}>
+              <strong style={{ display: 'block', color: '#0F172A', fontSize: 15 }}>
+                {infoConexaoPlanilha.cor === 'success' ? '🟢 ' : infoConexaoPlanilha.cor === 'warning' ? '🟡 ' : '🔵 '}
+                {infoConexaoPlanilha.titulo}
+              </strong>
+              <span style={{ color: '#334155' }}>{infoConexaoPlanilha.detalhe}</span>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {infoConexaoPlanilha.url && (
+                <a
+                  href={infoConexaoPlanilha.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-outline btn-sm"
+                  style={{ minHeight: 38, fontSize: 13, padding: '4px 12px', background: '#FFFFFF' }}
+                >
+                  <ExternalLink size={14} />
+                  Abrir Planilha
+                </a>
+              )}
+              {onRecarregarTudo && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  style={{ minHeight: 38, fontSize: 13, padding: '4px 12px', background: '#FFFFFF' }}
+                  onClick={onRecarregarTudo}
+                >
+                  <RefreshCw size={14} />
+                  Atualizar status
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="card">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
               <FileSpreadsheet size={24} color="#1D4ED8" />
