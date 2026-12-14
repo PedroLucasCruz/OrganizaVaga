@@ -110,15 +110,18 @@ Ainda na aba do **Apps Script**:
 
 ## 7. Passo 6 — Carregar o Ciclo no Painel do Síndico (Liberar o App para Moradores)
 
-Para que o aplicativo em **https://organizavaga.web.app** carregue os apartamentos de um novo ciclo anual:
+Para que o aplicativo em **https://organizavaga.web.app** carregue os apartamentos de um novo ciclo anual, existem **2 formas sem perda de dados** (que preservam vagas com letras como `MT-1` e `PCD-TE`):
 
-1. **Pelo link da Planilha Google:**
-   - Na planilha, clique em **Compartilhar** → mude *Acesso geral* para **Qualquer pessoa com o link (Leitor)** → **Copiar link**.
-   - Em **https://organizavaga.web.app** → **Acesso do Administrador / Síndico** → aba **Planilha & Ciclo Anual**:
-   - Cole o link → **Carregar pelo link** → **Validar planilha** → **Importar e ativar ciclo**.
-2. **Ou mantendo a planilha 100% privada (sem link público):**
-   - Copie o texto CSV da planilha e cole direto na caixa CSV do painel → **Validar planilha** → **Importar e ativar ciclo**.
-   - *(O Apps Script do Passo 5 continua sincronizando normalmente mesmo com a planilha totalmente privada!)*
+1. **Forma recomendada (1 clique, funciona com a planilha 100% privada):**
+   - Abra a aba da Planilha Google que tem as colunas `unidade`, `vaga_atual`, `vaga_destino`.
+   - Clique no menu **OrganizaVaga → Enviar aba atual para o App (Importar Ciclo)**.
+   - Digite o ano (ex.: `2026`) e clique em **OK**.
+   - Pronto! O app recebe os 210 apartamentos direto no Firestore e já acende o **semáforo verde 🟢** no Painel do Síndico.
+2. **Ou pelo link "Publicar na Web (CSV)":**
+   - Na planilha, clique em **Arquivo → Compartilhar → Publicar na Web**.
+   - Escolha a aba certa e mude o formato de *Página da Web* para **Valores separados por vírgula (.csv)** → clique em **Publicar** e copie o link gerado (`/pub?output=csv`).
+   - Em **https://organizavaga.web.app** → **Acesso do Administrador / Síndico** → aba **Planilha & Ciclo Anual**: cole esse link → **Carregar pelo link** → **Validar planilha** → **Importar e ativar ciclo**.
+   - *(Atenção: não use o link normal `/edit` da barra de endereços quando houver vagas com letras como `MT-1` ou `PCD-TE`, pois o Google apaga células de texto em colunas numéricas via `gviz`.)*
 
 ---
 
@@ -131,3 +134,4 @@ Para que o aplicativo em **https://organizavaga.web.app** carregue os apartament
 | Aba `Situacao` não apareceu ainda | Nenhum ciclo foi importado no Painel do Síndico ainda | Faça o Passo 6 (importar o ciclo em `https://organizavaga.web.app`) e rode **Sincronizar Situação** novamente |
 | E-mails pararam de sair no mesmo dia | Atingiu a cota gratuita do Gmail (~100/dia) | O script pausa automaticamente com margem de segurança e retoma o envio dos pendentes no dia seguinte |
 | Morador vê *"Sistema em preparação"* | Planilha do ciclo ainda não foi importada pelo síndico | Importe a planilha no Painel do Síndico (Passo 6) |
+

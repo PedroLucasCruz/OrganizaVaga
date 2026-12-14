@@ -263,8 +263,24 @@ export default function PainelSindico({
         );
       }
       setTextoCsv(txt);
-      validarTextoCsv(txt);
-      onToast('Planilha carregada pelo link! Confira a validação abaixo.');
+      const parsed = parsearPlanilhaCSV(txt, antes);
+      if (ext.tipo === 'gviz' && !parsed.ok) {
+        setValidacaoImport({
+          ok: false,
+          erros: [
+            'O link de edição (/edit) do Google Sheets altera cabeçalhos e apaga vagas com letras (como MT-1 e PCD-TE) quando lido pelo navegador.',
+            'Como resolver em 10 segundos (escolha uma opção):',
+            '1) RECOMENDADO (funciona com a planilha privada): Na própria Planilha Google, clique no menu "OrganizaVaga → Enviar aba atual para o App (Importar Ciclo)".',
+            '2) Via link CSV: Na Planilha Google, clique em Arquivo → Compartilhar → Publicar na Web → escolha a aba e o formato "Valores separados por vírgula (.csv)" → Publicar, e cole esse link aqui.',
+          ],
+          avisos: [],
+          parsed: null,
+        });
+        onToast('Use o menu OrganizaVaga na planilha ou o link "Publicar na Web (CSV)".');
+      } else {
+        validarTextoCsv(txt);
+        onToast('Planilha carregada pelo link! Confira a validação abaixo.');
+      }
     } catch (err) {
       const msg =
         String(err?.message || '').includes('Failed to fetch')

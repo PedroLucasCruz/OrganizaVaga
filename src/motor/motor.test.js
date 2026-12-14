@@ -332,3 +332,29 @@ test('15. Mapa Drag-and-Drop: começa em branco, extrai geometria, detecta confl
   assert.equal(reimp.ok, true);
   assert.equal(reimp.mapa.andares[0].blocos[0].vagas[1].porte, 'estreita');
 });
+
+test('16. extrairUrlCsvGoogleSheets suporta link Publicar na Web (CSV) e bloqueia domínios externos', () => {
+  const pub = extrairUrlCsvGoogleSheets(
+    'https://docs.google.com/spreadsheets/d/e/2PACX-1vTestExample123/pub?gid=0&single=true&output=csv'
+  );
+  assert.equal(pub.ok, true);
+  assert.equal(pub.tipo, 'pub_csv');
+  assert.match(pub.csvUrl, /\/pub\?.*output=csv/);
+
+  const pubHtml = extrairUrlCsvGoogleSheets(
+    'https://docs.google.com/spreadsheets/d/e/2PACX-1vTestExample123/pubhtml?gid=123'
+  );
+  assert.equal(pubHtml.ok, true);
+  assert.equal(pubHtml.tipo, 'pub_csv');
+  assert.match(pubHtml.csvUrl, /\/pub\?.*output=csv/);
+
+  const edit = extrairUrlCsvGoogleSheets(
+    'https://docs.google.com/spreadsheets/d/1IjE4ycHFrQ8k9lV0XIx2CYSAHMxxS2gMDOFEhR5J-2s/edit?gid=1543614059#gid=1543614059'
+  );
+  assert.equal(edit.ok, true);
+  assert.equal(edit.tipo, 'gviz');
+  assert.equal(edit.gid, '1543614059');
+
+  const externo = extrairUrlCsvGoogleSheets('https://evil.example.com/spreadsheets/d/123');
+  assert.equal(externo.ok, false);
+});

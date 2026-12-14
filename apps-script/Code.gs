@@ -105,6 +105,7 @@ function importarAbaAtualParaFirestore() {
           atualizadoEm: { stringValue: new Date().toISOString() },
         },
       },
+      updateMask: { fieldPaths: ['nomeCondominio', 'atualizadoEm'] },
     });
   }
 
@@ -119,6 +120,7 @@ function importarAbaAtualParaFirestore() {
         criadoEm: { stringValue: new Date().toISOString() },
       },
     },
+    updateMask: { fieldPaths: ['ano', 'status', 'planilhaConfigurada', 'linkPlanilha', 'criadoEm'] },
   });
 
   let total = 0;

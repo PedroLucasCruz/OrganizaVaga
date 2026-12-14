@@ -34,18 +34,35 @@ export function extrairUrlCsvGoogleSheets(urlBruta) {
   if (parsed.protocol !== 'https:' || parsed.hostname !== 'docs.google.com') {
     return { ok: false, erro: 'Por segurança, apenas links oficiais de docs.google.com são aceitos.' };
   }
+
+  // Caso 1: Link "Publicar na Web" (Arquivo -> Compartilhar -> Publicar na Web -> CSV)
+  // Preserva 100% dos textos mistos (ex.: MT-9, PCD-TE) e cabeçalhos sem distorção.
+  if (/\/spreadsheets\/d\/e\/[a-zA-Z0-9_-]+\/pub(html)?/.test(parsed.pathname)) {
+    const pubUrl = new URL(parsed.toString());
+    pubUrl.pathname = pubUrl.pathname.replace(/\/pubhtml$/, '/pub');
+    pubUrl.searchParams.set('output', 'csv');
+    return {
+      ok: true,
+      tipo: 'pub_csv',
+      sheetId: 'published',
+      gid: pubUrl.searchParams.get('gid'),
+      csvUrl: pubUrl.toString(),
+    };
+  }
+
+  // Caso 2: Link normal de edição/visualização (/spreadsheets/d/<ID>/edit...)
   const match = parsed.pathname.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
-  if (!match) {
+  if (!match || match[1] === 'e') {
     return { ok: false, erro: 'Não foi possível identificar o ID da planilha nesse link.' };
   }
   const sheetId = match[1];
   const gidMatch = (parsed.search + parsed.hash).match(/gid=(\d+)/);
   const gid = gidMatch ? gidMatch[1] : null;
-  // Usa o endpoint gviz/tq que funciona com CORS no navegador quando a planilha está "Qualquer pessoa com o link"
+  // Endpoint gviz/tq funciona com CORS no navegador, mas o Google apaga textos (MT-1, PCD-TE) em colunas majoritariamente numéricas.
   const csvUrl = gid
     ? `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&gid=${gid}`
     : `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv`;
-  return { ok: true, sheetId, gid, csvUrl };
+  return { ok: true, tipo: 'gviz', sheetId, gid, csvUrl };
 }
 
 /**
