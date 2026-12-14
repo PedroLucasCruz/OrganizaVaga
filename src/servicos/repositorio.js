@@ -430,6 +430,7 @@ export async function carregarEstadoCiclo(ano = '2026') {
         ano: ciclo.ano,
         status: ciclo.status,
         linkPlanilha: ciclo.linkPlanilha || '',
+        planilhaConfigurada: Object.keys(ciclo.situacoes || {}).length > 0,
         ruaMax: ciclo.ruaMax ?? 0,
         cargaDescarga: Boolean(ciclo.cargaDescarga),
         grupos: ciclo.grupos || GRUPOS_PADRAO,
@@ -473,6 +474,7 @@ export async function carregarEstadoCiclo(ano = '2026') {
   return {
     ciclo: {
       ...cicloData,
+      planilhaConfigurada: Boolean(cicloData.planilhaConfigurada) || Object.keys(situacoes).length > 0,
       grupos: cicloData.grupos || GRUPOS_PADRAO,
     },
     unidades,
@@ -893,6 +895,7 @@ export async function criarOuImportarCiclo({
     {
       ano: anoStr,
       status: 'em_execucao',
+      planilhaConfigurada: true,
       criadoEm: new Date().toISOString(),
       linkPlanilha,
       ruaMax: 0,

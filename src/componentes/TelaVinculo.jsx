@@ -1,20 +1,23 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowRight, CheckCircle2, Users } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, RefreshCw, Users } from 'lucide-react';
 import { descreverVaga, indexarGaragem } from '../motor/garagem.js';
 import { formatarVagaHumana } from '../motor/formatar.js';
 
 export default function TelaVinculo({
   sessao,
   cicloAtual,
+  planilhaConfigurada,
   situacoes,
   grupos,
   onVincular,
+  onRecarregar,
   salvando,
 }) {
   const [apto, setApto] = useState('');
   const [amigasSelecionadas, setAmigasSelecionadas] = useState([]);
   const [vagaAmigaManual, setVagaAmigaManual] = useState('');
   const [erro, setErro] = useState('');
+  const [atualizando, setAtualizando] = useState(false);
 
   const aptosOrdenados = useMemo(
     () => Object.keys(situacoes || {}).sort((a, b) => Number(a) - Number(b)),
@@ -32,7 +35,7 @@ export default function TelaVinculo({
   }, [apto, situacoes]);
 
   const sitSelecionada = situacoes?.[aptoLimpo] || null;
-  const semListaImportada = aptosOrdenados.length === 0;
+  const semListaImportada = !planilhaConfigurada || aptosOrdenados.length === 0;
 
   // Sugere automaticamente vizinhos que dividem a mesma dupla/tripla na vaga atual ou na vaga nova
   const vizinhosSugeridos = useMemo(() => {
@@ -113,6 +116,60 @@ export default function TelaVinculo({
   const infoAtual = sitSelecionada ? descreverVaga(sitSelecionada.vagaAtual, grupos) : null;
   const infoDestino = sitSelecionada ? descreverVaga(sitSelecionada.vagaDestino, grupos) : null;
 
+  // Enquanto o síndico não configurar/importar a planilha em produção,
+  // não exibe campos nem botões de vínculo para não confundir o morador.
+  if (semListaImportada) {
+    return (
+      <div className="main-container">
+        <div className="card" style={{ textAlign: 'center', padding: '32px 22px' }}>
+          <div
+            style={{
+              width: 68,
+              height: 68,
+              borderRadius: 18,
+              background: '#FEF3C7',
+              color: '#B45309',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 14,
+            }}
+          >
+            <Clock size={36} />
+          </div>
+          <h1 className="card-title" style={{ fontSize: 24 }}>
+            Sistema em preparação
+          </h1>
+          <p style={{ fontSize: 18, color: '#334155', margin: '0 0 14px' }}>
+            Olá! Você entrou com <strong>{sessao.email}</strong>.
+          </p>
+          <p style={{ fontSize: 17, color: '#475569', margin: '0 0 22px', lineHeight: 1.55 }}>
+            A administração do condomínio ainda está configurando os dados oficiais das vagas do{' '}
+            <strong>Ciclo {cicloAtual}</strong>. Assim que o síndico finalizar e liberar a lista, esta tela será
+            habilitada automaticamente para você informar seu apartamento e seus horários.
+          </p>
+          <button
+            type="button"
+            className="btn btn-outline btn-full"
+            disabled={atualizando}
+            onClick={async () => {
+              if (!onRecarregar) return;
+              setAtualizando(true);
+              try {
+                await onRecarregar();
+              } finally {
+                setAtualizando(false);
+              }
+            }}
+          >
+            <RefreshCw size={20} />
+            {atualizando ? 'Verificando...' : 'Verificar novamente'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="main-container">
       <form className="card" onSubmit={handleConfirmar}>
@@ -120,19 +177,6 @@ export default function TelaVinculo({
         <p className="card-subtitle">
           Você entrou como <strong>{sessao.email}</strong>. Informe seu apartamento para ver sua vaga.
         </p>
-
-        {semListaImportada && (
-          <div className="status-box warning" style={{ padding: 14, marginBottom: 16 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-              <AlertTriangle size={20} />
-              <strong>Aguardando importação da planilha</strong>
-            </div>
-            <div style={{ fontSize: 15 }}>
-              A lista de apartamentos ainda não foi carregada no sistema pelo síndico. Assim que a planilha for
-              importada no Painel do Síndico, seu apartamento aparecerá aqui automaticamente.
-            </div>
-          </div>
-        )}
 
         <div className="field">
           <label htmlFor="campo-apto">Número do apartamento</label>

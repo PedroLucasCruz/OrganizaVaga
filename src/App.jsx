@@ -380,9 +380,11 @@ export default function App() {
         <TelaVinculo
           sessao={sessao}
           cicloAtual={cicloAtual}
+          planilhaConfigurada={Boolean(estadoCiclo.ciclo?.planilhaConfigurada)}
           situacoes={estadoCiclo.situacoes}
           grupos={estadoCiclo.ciclo?.grupos}
           onVincular={handleVincular}
+          onRecarregar={() => recarregarDados(cicloAtual)}
           salvando={ocupado}
         />
       ) : (
