@@ -19,6 +19,7 @@ import antes2026 from '../dados/antes2026.json';
 import depois2026 from '../dados/depois2026.json';
 import { GRUPOS_PADRAO } from '../motor/garagem.js';
 import { descreverPassoHumano } from '../motor/formatar.js';
+import { criarMapaVazio, extrairGeometriaDoMapa } from '../motor/mapa.js';
 
 export const NOME_CONDOMINIO_PADRAO = 'Condomínio Máximo Butantã';
 const CHAVE_LOCAL = 'organizavaga_local_v1';
@@ -212,10 +213,13 @@ function criarBancoLocalInicial() {
         ruaMax: 0,
         cargaDescarga: false,
         grupos: GRUPOS_PADRAO,
+        mapa: criarMapaVazio(),
+        vagasMeta: {},
         situacoes,
         mutiroes: [],
       },
     },
+    solicitacoesTroca: [],
     historico: [
       {
         id: 'h-init',
@@ -434,10 +438,13 @@ export async function carregarEstadoCiclo(ano = '2026') {
         ruaMax: ciclo.ruaMax ?? 0,
         cargaDescarga: Boolean(ciclo.cargaDescarga),
         grupos: ciclo.grupos || GRUPOS_PADRAO,
+        mapa: ciclo.mapa || criarMapaVazio(),
+        vagasMeta: ciclo.vagasMeta || {},
       },
       unidades: local.unidades || {},
       situacoes: ciclo.situacoes || {},
       mutiroes: ciclo.mutiroes || [],
+      solicitacoesTroca: (local.solicitacoesTroca || []).filter((s) => String(s.ciclo) === String(ciclo.ano)),
       historico: (local.historico || []).filter((h) => !h.ciclo || h.ciclo === ciclo.ano).slice(0, 200),
       outbox: (local.outbox || []).filter((o) => o.ciclo === ciclo.ano),
     };
@@ -449,13 +456,14 @@ export async function carregarEstadoCiclo(ano = '2026') {
     ? { ano: String(ano), ...cicloSnap.data() }
     : { ano: String(ano), status: 'rascunho', ruaMax: 0, cargaDescarga: false, grupos: GRUPOS_PADRAO };
 
-  const [unSnaps, sitSnaps, mutSnaps, histSnaps] = await Promise.all([
+  const [unSnaps, sitSnaps, mutSnaps, histSnaps, solSnaps] = await Promise.all([
     getDocs(collection(db, 'unidades')),
     getDocs(collection(db, 'ciclos', String(ano), 'situacao')),
     getDocs(query(collection(db, 'mutiroes'), where('ciclo', '==', String(ano)))),
     getDocs(query(collection(db, 'historico'), where('ciclo', '==', String(ano)), orderBy('criadoEm', 'desc'))).catch(
       () => ({ docs: [] })
     ),
+    getDocs(query(collection(db, 'solicitacoesTroca'), where('ciclo', '==', String(ano)))).catch(() => ({ docs: [] })),
   ]);
 
   const unidades = {};
@@ -470,16 +478,22 @@ export async function carregarEstadoCiclo(ano = '2026') {
 
   const mutiroes = mutSnaps.docs.map((d) => ({ id: d.id, ...d.data() }));
   const historico = histSnaps.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const solicitacoesTroca = solSnaps.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => String(b.criadoEm || '').localeCompare(String(a.criadoEm || '')));
 
   return {
     ciclo: {
       ...cicloData,
       planilhaConfigurada: Boolean(cicloData.planilhaConfigurada) || Object.keys(situacoes).length > 0,
       grupos: cicloData.grupos || GRUPOS_PADRAO,
+      mapa: cicloData.mapa || criarMapaVazio(),
+      vagasMeta: cicloData.vagasMeta || {},
     },
     unidades,
     situacoes,
     mutiroes,
+    solicitacoesTroca,
     historico,
     outbox: [],
   };
@@ -499,10 +513,11 @@ export async function acharAptoDoEmail(email, unidades) {
  * Vincula apartamento ao e-mail do morador (transação: vale o primeiro a vincular).
  * Também permite informar vagas amigas logo no primeiro login.
  */
-export async function vincularApartamento({ ano = '2026', apto, email, nome, vagasAmigas = [] }) {
+export async function vincularApartamento({ ano = '2026', apto, email, nome, vagasAmigas = [], porteCarro = 'medio' }) {
   const aptoLimpo = String(apto || '').trim();
   const emailLimpo = String(email || '').trim().toLowerCase();
   const amigasLimpas = (vagasAmigas || []).map((x) => String(x).trim().toUpperCase()).filter(Boolean);
+  const porteLimpo = ['pequeno', 'medio', 'grande'].includes(porteCarro) ? porteCarro : 'medio';
 
   if (!aptoLimpo) return { ok: false, erro: 'Digite o número do seu apartamento.' };
 
@@ -539,6 +554,7 @@ export async function vincularApartamento({ ano = '2026', apto, email, nome, vag
     if (amigasLimpas.length) {
       ciclo.situacoes[aptoLimpo].vagasAmigas = amigasLimpas;
     }
+    ciclo.situacoes[aptoLimpo].porteCarro = porteLimpo;
     registrarHistoricoLocal(local, {
       ciclo: ano,
       apto: aptoLimpo,
@@ -575,9 +591,9 @@ export async function vincularApartamento({ ano = '2026', apto, email, nome, vag
         },
         { merge: true }
       );
-      if (amigasLimpas.length) {
-        tx.set(sitRef, { vagasAmigas: amigasLimpas }, { merge: true });
-      }
+      const updateSit = { porteCarro: porteLimpo };
+      if (amigasLimpas.length) updateSit.vagasAmigas = amigasLimpas;
+      tx.set(sitRef, updateSit, { merge: true });
     });
 
     await addDoc(collection(db, 'historico'), {
@@ -608,6 +624,7 @@ export async function salvarDisponibilidade({ ano = '2026', apto, email, dados }
     vagasAmigas: Array.isArray(dados.vagasAmigas)
       ? dados.vagasAmigas.map((x) => String(x).trim().toUpperCase()).filter(Boolean)
       : [],
+    porteCarro: ['pequeno', 'medio', 'grande'].includes(dados.porteCarro) ? dados.porteCarro : 'medio',
     atualizadoEm: new Date().toISOString(),
   };
 
@@ -1264,7 +1281,7 @@ export function gerarCsvSituacao(situacoes, unidades, nomeCondominio = '') {
   if (nomeCondominio) {
     linhas.push(`condominio;${nomeCondominio}`);
   }
-  linhas.push('unidade;vaga_atual;vaga_destino;status;vagas_amigas;email_vinculado;telefone;data_volta');
+  linhas.push('unidade;vaga_atual;vaga_destino;status;vagas_amigas;porte_carro;email_vinculado;telefone;data_volta');
   const aptos = Object.keys(situacoes || {}).sort((a, b) => Number(a) - Number(b));
   for (const a of aptos) {
     const s = situacoes[a];
@@ -1276,6 +1293,7 @@ export function gerarCsvSituacao(situacoes, unidades, nomeCondominio = '') {
         s.vagaDestino,
         s.estado,
         (s.vagasAmigas || []).join('|'),
+        s.porteCarro || 'medio',
         u.email || '',
         u.telefone || '',
         s.dataVolta || '',
@@ -1294,5 +1312,262 @@ export function gerarCsvHistorico(historico) {
     );
   }
   return linhas.join('\n');
+}
+
+// ---------- Mapa Drag-and-Drop e Troca Pontual entre Vizinhos ----------
+
+export async function salvarMapaCiclo({ ano = '2026', mapa, adminEmail }) {
+  const anoStr = String(ano);
+  const geo = extrairGeometriaDoMapa(mapa);
+  if (!geo.ok) {
+    return { ok: false, erros: geo.erros };
+  }
+
+  if (!firebaseConfigurado) {
+    const local = lerLocal();
+    const ciclo = local.ciclos[anoStr];
+    if (!ciclo) throw new Error(`Ciclo ${anoStr} não encontrado.`);
+    ciclo.mapa = mapa;
+    ciclo.vagasMeta = geo.vagasMeta;
+    // Se o mapa desenhado já contém vagas, atualiza a geometria do Motor v3 quando cobre o ciclo
+    const vagasCiclo = new Set(Object.values(ciclo.situacoes || {}).flatMap((s) => [s.vagaAtual, s.vagaDestino]));
+    const vagasNoMapa = new Set(Object.keys(geo.vagasMeta));
+    const cobreTodas = vagasCiclo.size > 0 && [...vagasCiclo].every((v) => vagasNoMapa.has(String(v)));
+    if (cobreTodas || vagasCiclo.size === 0) {
+      if (geo.grupos.length > 0) ciclo.grupos = geo.grupos;
+    }
+    registrarHistoricoLocal(local, {
+      ciclo: anoStr,
+      apto: 'ADMIN',
+      email: adminEmail,
+      acao: 'salvou_mapa_garagem',
+      antes: null,
+      depois: `${mapa.andares.length} andar(es), ${geo.totalVagas} vaga(s) desenhada(s)`,
+    });
+    salvarLocal(local);
+    return { ok: true, totalVagas: geo.totalVagas, aplicouNoMotor: cobreTodas || vagasCiclo.size === 0 };
+  }
+
+  const cicloRef = doc(db, 'ciclos', anoStr);
+  const sitSnaps = await getDocs(collection(db, 'ciclos', anoStr, 'situacao'));
+  const vagasCiclo = new Set();
+  sitSnaps.docs.forEach((d) => {
+    const s = d.data();
+    if (s.vagaAtual) vagasCiclo.add(String(s.vagaAtual));
+    if (s.vagaDestino) vagasCiclo.add(String(s.vagaDestino));
+  });
+  const vagasNoMapa = new Set(Object.keys(geo.vagasMeta));
+  const cobreTodas = vagasCiclo.size > 0 && [...vagasCiclo].every((v) => vagasNoMapa.has(v));
+
+  const payload = {
+    mapa,
+    vagasMeta: geo.vagasMeta,
+    mapaAtualizadoEm: new Date().toISOString(),
+  };
+  if ((cobreTodas || vagasCiclo.size === 0) && geo.grupos.length > 0) {
+    payload.grupos = geo.grupos;
+  }
+
+  await setDoc(cicloRef, payload, { merge: true });
+  await addDoc(collection(db, 'historico'), {
+    ciclo: anoStr,
+    criadoEm: new Date().toISOString(),
+    apto: 'ADMIN',
+    email: adminEmail,
+    acao: 'salvou_mapa_garagem',
+    antes: null,
+    depois: `${mapa.andares.length} andar(es), ${geo.totalVagas} vaga(s) desenhada(s)`,
+  });
+  return { ok: true, totalVagas: geo.totalVagas, aplicouNoMotor: cobreTodas || vagasCiclo.size === 0 };
+}
+
+export async function solicitarTrocaVizinho({ ano = '2026', apto, email, aptoAlvo = '', motivo }) {
+  const anoStr = String(ano);
+  const aptoLimpo = String(apto).trim();
+  const alvoLimpo = String(aptoAlvo || '').trim();
+  const motivoLimpo = String(motivo || '').trim().slice(0, 240);
+  if (!motivoLimpo) throw new Error('Informe o motivo da solicitação de troca.');
+
+  const novoItem = {
+    ciclo: anoStr,
+    aptoSolicitante: aptoLimpo,
+    emailSolicitante: String(email || '').toLowerCase(),
+    aptoAlvo: alvoLimpo,
+    motivo: motivoLimpo,
+    status: 'pendente',
+    criadoEm: new Date().toISOString(),
+  };
+
+  if (!firebaseConfigurado) {
+    const local = lerLocal();
+    local.solicitacoesTroca = local.solicitacoesTroca || [];
+    const comId = { id: `sol-${Date.now()}`, ...novoItem };
+    local.solicitacoesTroca.unshift(comId);
+    registrarHistoricoLocal(local, {
+      ciclo: anoStr,
+      apto: aptoLimpo,
+      email,
+      acao: 'solicitou_troca_vizinho',
+      antes: null,
+      depois: `${alvoLimpo ? `Com Apto ${alvoLimpo} — ` : ''}${motivoLimpo}`,
+    });
+    salvarLocal(local);
+    return { ok: true, solicitacao: comId };
+  }
+
+  const ref = await addDoc(collection(db, 'solicitacoesTroca'), novoItem);
+  await addDoc(collection(db, 'historico'), {
+    ciclo: anoStr,
+    criadoEm: new Date().toISOString(),
+    apto: aptoLimpo,
+    email,
+    acao: 'solicitou_troca_vizinho',
+    antes: null,
+    depois: `${alvoLimpo ? `Com Apto ${alvoLimpo} — ` : ''}${motivoLimpo}`,
+  });
+  return { ok: true, solicitacao: { id: ref.id, ...novoItem } };
+}
+
+/**
+ * Troca atomicamente o destino (vagaDestino) entre dois apartamentos,
+ * refletindo automaticamente no Mapa, no Meu Plano de ambos e no Motor v3.
+ */
+export async function trocarDestinoEntreAptos({
+  ano = '2026',
+  aptoA,
+  aptoB,
+  motivo = 'Ajuste entre vizinhos',
+  adminEmail,
+  solicitacaoId = null,
+}) {
+  const anoStr = String(ano);
+  const a = String(aptoA || '').trim();
+  const b = String(aptoB || '').trim();
+  if (!a || !b || a === b) {
+    throw new Error('Escolha dois apartamentos diferentes para realizar a troca.');
+  }
+
+  if (!firebaseConfigurado) {
+    const local = lerLocal();
+    const sits = local.ciclos[anoStr]?.situacoes || {};
+    const sA = sits[a];
+    const sB = sits[b];
+    if (!sA || !sB) throw new Error('Um dos apartamentos não foi encontrado neste ciclo.');
+
+    const destA = sA.vagaDestino;
+    const destB = sB.vagaDestino;
+    sA.vagaDestino = destB;
+    sB.vagaDestino = destA;
+
+    // Se algum estava marcado como concluído na vaga antiga, reabre para o novo destino
+    if (sA.vagaAtual !== sA.vagaDestino && sA.estado === 'concluido') sA.estado = 'em_casa';
+    if (sB.vagaAtual !== sB.vagaDestino && sB.estado === 'concluido') sB.estado = 'em_casa';
+    if (sA.vagaAtual === sA.vagaDestino) sA.estado = 'concluido';
+    if (sB.vagaAtual === sB.vagaDestino) sB.estado = 'concluido';
+
+    if (solicitacaoId && local.solicitacoesTroca) {
+      const sol = local.solicitacoesTroca.find((x) => x.id === solicitacaoId);
+      if (sol) {
+        sol.status = 'aprovada';
+        sol.aptoAlvo = b;
+        sol.resolvidoEm = new Date().toISOString();
+      }
+    }
+
+    registrarHistoricoLocal(local, {
+      ciclo: anoStr,
+      apto: `${a} ↔ ${b}`,
+      email: adminEmail,
+      acao: 'troca_pontual_vizinhos',
+      antes: `Apto ${a}→${destA} | Apto ${b}→${destB}`,
+      depois: `Apto ${a}→${destB} | Apto ${b}→${destA} (${motivo})`,
+    });
+    salvarLocal(local);
+    return { ok: true, destA, destB };
+  }
+
+  // Modo Firestore com transação atômica
+  let resumoAntes = '';
+  let resumoDepois = '';
+  await runTransaction(db, async (tx) => {
+    const refA = doc(db, 'ciclos', anoStr, 'situacao', a);
+    const refB = doc(db, 'ciclos', anoStr, 'situacao', b);
+    const [snapA, snapB] = await Promise.all([tx.get(refA), tx.get(refB)]);
+    if (!snapA.exists() || !snapB.exists()) {
+      throw new Error('Um dos apartamentos não foi encontrado neste ciclo.');
+    }
+    const sA = snapA.data();
+    const sB = snapB.data();
+    const destA = sA.vagaDestino;
+    const destB = sB.vagaDestino;
+
+    const novoEstadoA =
+      sA.vagaAtual === destB ? 'concluido' : sA.estado === 'concluido' ? 'em_casa' : sA.estado;
+    const novoEstadoB =
+      sB.vagaAtual === destA ? 'concluido' : sB.estado === 'concluido' ? 'em_casa' : sB.estado;
+
+    tx.update(refA, { vagaDestino: destB, estado: novoEstadoA, atualizadoEm: new Date().toISOString() });
+    tx.update(refB, { vagaDestino: destA, estado: novoEstadoB, atualizadoEm: new Date().toISOString() });
+
+    if (solicitacaoId) {
+      tx.update(doc(db, 'solicitacoesTroca', solicitacaoId), {
+        status: 'aprovada',
+        aptoAlvo: b,
+        resolvidoEm: new Date().toISOString(),
+      });
+    }
+    resumoAntes = `Apto ${a}→${destA} | Apto ${b}→${destB}`;
+    resumoDepois = `Apto ${a}→${destB} | Apto ${b}→${destA} (${motivo})`;
+  });
+
+  await addDoc(collection(db, 'historico'), {
+    ciclo: anoStr,
+    criadoEm: new Date().toISOString(),
+    apto: `${a} ↔ ${b}`,
+    email: adminEmail,
+    acao: 'troca_pontual_vizinhos',
+    antes: resumoAntes,
+    depois: resumoDepois,
+  });
+  return { ok: true };
+}
+
+export async function recusarSolicitacaoTroca({ ano = '2026', solicitacaoId, respostaAdmin = '', adminEmail }) {
+  const anoStr = String(ano);
+  if (!firebaseConfigurado) {
+    const local = lerLocal();
+    const sol = (local.solicitacoesTroca || []).find((x) => x.id === solicitacaoId);
+    if (sol) {
+      sol.status = 'recusada';
+      sol.respostaAdmin = respostaAdmin;
+      sol.resolvidoEm = new Date().toISOString();
+    }
+    registrarHistoricoLocal(local, {
+      ciclo: anoStr,
+      apto: sol?.aptoSolicitante || 'ADMIN',
+      email: adminEmail,
+      acao: 'recusou_solicitacao_troca',
+      antes: solicitacaoId,
+      depois: respostaAdmin || 'Recusada pelo síndico',
+    });
+    salvarLocal(local);
+    return { ok: true };
+  }
+
+  await updateDoc(doc(db, 'solicitacoesTroca', solicitacaoId), {
+    status: 'recusada',
+    respostaAdmin,
+    resolvidoEm: new Date().toISOString(),
+  });
+  await addDoc(collection(db, 'historico'), {
+    ciclo: anoStr,
+    criadoEm: new Date().toISOString(),
+    apto: 'ADMIN',
+    email: adminEmail,
+    acao: 'recusou_solicitacao_troca',
+    antes: solicitacaoId,
+    depois: respostaAdmin || 'Recusada pelo síndico',
+  });
+  return { ok: true };
 }
 

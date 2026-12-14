@@ -77,7 +77,7 @@ service cloud.firestore {
           && request.resource.data.vagaDestino == resource.data.vagaDestino
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'estado', 'vagaAtual', 'janelas', 'carroForaJanelas',
-            'horaChegada', 'dataVolta', 'podeContatar', 'vagasAmigas', 'atualizadoEm'
+            'horaChegada', 'dataVolta', 'podeContatar', 'vagasAmigas', 'porteCarro', 'atualizadoEm'
           ])
         );
       }
@@ -101,6 +101,17 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && request.resource.data.email.lower() == userEmail();
       allow update, delete: if false;
+    }
+
+    // Solicitações de troca pontual entre vizinhos (morador só solicita para o próprio apto; só admin aprova/recusa)
+    match /solicitacoesTroca/{solId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() || (
+        isSignedIn()
+        && ownsApto(request.resource.data.aptoSolicitante)
+        && request.resource.data.status == 'pendente'
+      );
+      allow update, delete: if isAdmin();
     }
 
     // Fila de e-mails (lida pelo Google Apps Script; somente admin enfileira)

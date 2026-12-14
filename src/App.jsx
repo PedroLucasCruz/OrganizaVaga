@@ -15,11 +15,15 @@ import {
   marcarConcluido,
   observarSessao,
   publicarMutiroes,
+  recusarSolicitacaoTroca,
   resetarBancoLocal,
   sair,
   salvarDisponibilidade,
+  salvarMapaCiclo,
   salvarNomeCondominio,
   simularCenarioLocal,
+  solicitarTrocaVizinho,
+  trocarDestinoEntreAptos,
   verificarAdmin,
   vincularApartamento,
 } from './servicos/repositorio.js';
@@ -145,7 +149,7 @@ export default function App() {
     });
   }, [meuApto, estadoCiclo]);
 
-  async function handleVincular({ apto, vagasAmigas }) {
+  async function handleVincular({ apto, vagasAmigas, porteCarro }) {
     setOcupado(true);
     try {
       const res = await vincularApartamento({
@@ -154,6 +158,7 @@ export default function App() {
         email: sessao.email,
         nome: sessao.nome,
         vagasAmigas,
+        porteCarro,
       });
       if (res.ok) {
         await recarregarDados(cicloAtual);
@@ -342,6 +347,33 @@ export default function App() {
             await recarregarDados(cicloAtual);
             mostrarToast(`Vaga amiga do Apto ${apto} salva com sucesso.`);
           }}
+          onSalvarMapa={async (mapa) => {
+            const res = await salvarMapaCiclo({ ano: cicloAtual, mapa, adminEmail: sessao.email });
+            if (res.ok) await recarregarDados(cicloAtual);
+            return res;
+          }}
+          onTrocarDestino={async ({ aptoA, aptoB, motivo, solicitacaoId }) => {
+            await trocarDestinoEntreAptos({
+              ano: cicloAtual,
+              aptoA,
+              aptoB,
+              motivo,
+              solicitacaoId,
+              adminEmail: sessao.email,
+            });
+            await recarregarDados(cicloAtual);
+            mostrarToast(`Troca concluída: Apto ${aptoA} ↔ Apto ${aptoB}. Mapa e motor atualizados!`);
+          }}
+          onRecusarSolicitacao={async ({ solicitacaoId, respostaAdmin }) => {
+            await recusarSolicitacaoTroca({
+              ano: cicloAtual,
+              solicitacaoId,
+              respostaAdmin,
+              adminEmail: sessao.email,
+            });
+            await recarregarDados(cicloAtual);
+            mostrarToast('Solicitação recusada.');
+          }}
           onImportarCiclo={async (dados) => {
             await criarOuImportarCiclo({ ...dados, adminEmail: sessao.email });
             setCicloAtual(String(dados.ano));
@@ -395,8 +427,21 @@ export default function App() {
               situacao={estadoCiclo.situacoes[meuApto]}
               plano={meuPlano}
               grupos={estadoCiclo.ciclo?.grupos}
+              vagasMeta={estadoCiclo.ciclo?.vagasMeta || {}}
+              solicitacoesTroca={estadoCiclo.solicitacoesTroca || []}
               onMarcarConcluido={handleMarcarConcluido}
               onConfirmarMutirao={handleConfirmarMutirao}
+              onSolicitarTroca={async ({ aptoAlvo, motivo }) => {
+                await solicitarTrocaVizinho({
+                  ano: cicloAtual,
+                  apto: meuApto,
+                  email: sessao.email,
+                  aptoAlvo,
+                  motivo,
+                });
+                await recarregarDados(cicloAtual);
+                mostrarToast('Solicitação de troca enviada para o síndico!');
+              }}
               onIrDisponibilidade={() => setAbaMorador('disponibilidade')}
               ocupado={ocupado}
             />

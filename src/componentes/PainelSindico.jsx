@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   CalendarCheck,
   CheckCircle2,
   ChevronDown,
@@ -27,6 +28,7 @@ import {
 import { gerarCsvHistorico, gerarCsvSituacao } from '../servicos/repositorio.js';
 import { formatarVagaHumana } from '../motor/formatar.js';
 import RoteiroMutirao from './RoteiroMutirao.jsx';
+import EditorMapa from './EditorMapa.jsx';
 
 function baixarTexto(nomeArquivo, conteudo) {
   const blob = new Blob(['\uFEFF' + conteudo], { type: 'text/csv;charset=utf-8;' });
@@ -59,6 +61,9 @@ export default function PainelSindico({
   onDesfazerVinculo,
   onAdminMarcarConcluido,
   onAdminEditarVagaAmiga,
+  onSalvarMapa,
+  onTrocarDestino,
+  onRecusarSolicitacao,
   onImportarCiclo,
   onEncerrarCiclo,
   onSimularLocal,
@@ -88,6 +93,15 @@ export default function PainelSindico({
   const [filtroStatus, setFiltroStatus] = useState('todos');
   const [editandoAmigaApto, setEditandoAmigaApto] = useState(null);
   const [valorAmigaEdit, setValorAmigaEdit] = useState('');
+
+  // Troca pontual entre 2 vizinhos
+  const [trocaAptoA, setTrocaAptoA] = useState('');
+  const [trocaAptoB, setTrocaAptoB] = useState('');
+  const [trocaMotivo, setTrocaMotivo] = useState('');
+  const [alvosSolicitacao, setAlvosSolicitacao] = useState({});
+
+  const solicitacoesTroca = estadoCiclo?.solicitacoesTroca || [];
+  const solicitacoesPendentes = solicitacoesTroca.filter((s) => s.status === 'pendente');
 
   const situacoes = estadoCiclo?.situacoes || {};
   const unidades = estadoCiclo?.unidades || {};
@@ -378,6 +392,13 @@ export default function PainelSindico({
         </button>
         <button
           type="button"
+          className={`tab-btn ${aba === 'mapa' ? 'active' : ''}`}
+          onClick={() => setAba('mapa')}
+        >
+          Mapa & Trocas{solicitacoesPendentes.length > 0 ? ` (${solicitacoesPendentes.length})` : ''}
+        </button>
+        <button
+          type="button"
           className={`tab-btn ${aba === 'cadeias' ? 'active' : ''}`}
           onClick={() => setAba('cadeias')}
         >
@@ -644,6 +665,174 @@ export default function PainelSindico({
                           : `Ver roteiro passo a passo (${(m.passos || []).length} movimentos)`}
                       </button>
                       {mutiraoAberto === pubKey && <RoteiroMutirao passos={m.passos || []} grupos={grupos} />}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* ABA MAPA & TROCAS ENTRE VIZINHOS */}
+      {aba === 'mapa' && (
+        <>
+          <EditorMapa
+            key={`mapa-${cicloAtual}`}
+            mapaInicial={estadoCiclo?.ciclo?.mapa}
+            situacoes={situacoes}
+            unidades={unidades}
+            onSalvarMapa={onSalvarMapa}
+            onTrocarDestino={onTrocarDestino}
+            onToast={onToast}
+          />
+
+          {/* Troca pontual direta entre 2 apartamentos */}
+          <div className="card">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+              <ArrowLeftRight size={22} color="#1D4ED8" />
+              <h2 className="card-title" style={{ margin: 0 }}>
+                Troca Direta de Vaga entre 2 Vizinhos
+              </h2>
+            </div>
+            <p className="card-subtitle">
+              Se dois vizinhos combinaram trocar de vaga (por exemplo, por causa de carro grande / SUV), faça aqui. O
+              Mapa, o Meu Plano dos dois moradores, o Motor v3 e o Histórico atualizam automaticamente.
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 12 }}>
+              <input
+                type="text"
+                className="input"
+                style={{ minHeight: 46 }}
+                placeholder="1º Apartamento (ex.: 302)"
+                value={trocaAptoA}
+                onChange={(e) => setTrocaAptoA(e.target.value)}
+              />
+              <input
+                type="text"
+                className="input"
+                style={{ minHeight: 46 }}
+                placeholder="2º Apartamento (ex.: 1603)"
+                value={trocaAptoB}
+                onChange={(e) => setTrocaAptoB(e.target.value)}
+              />
+              <input
+                type="text"
+                className="input"
+                style={{ minHeight: 46 }}
+                placeholder="Motivo (ex.: carro grande na parede)"
+                value={trocaMotivo}
+                onChange={(e) => setTrocaMotivo(e.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={!trocaAptoA.trim() || !trocaAptoB.trim()}
+              onClick={async () => {
+                try {
+                  await onTrocarDestino({
+                    aptoA: trocaAptoA.trim(),
+                    aptoB: trocaAptoB.trim(),
+                    motivo: trocaMotivo.trim() || 'Ajuste direto pelo síndico',
+                  });
+                  setTrocaAptoA('');
+                  setTrocaAptoB('');
+                  setTrocaMotivo('');
+                } catch (err) {
+                  onToast(err.message || 'Não foi possível concluir a troca.');
+                }
+              }}
+            >
+              <ArrowLeftRight size={18} />
+              Executar troca entre Apto {trocaAptoA || '...'} ↔ Apto {trocaAptoB || '...'}
+            </button>
+          </div>
+
+          {/* Solicitações de troca enviadas pelos moradores */}
+          <div className="card">
+            <h2 className="card-title">
+              Solicitações de Troca dos Moradores ({solicitacoesPendentes.length} pendente(s))
+            </h2>
+            {solicitacoesTroca.length === 0 ? (
+              <p className="card-subtitle" style={{ marginBottom: 0 }}>
+                Nenhuma solicitação de troca enviada pelos moradores neste ciclo.
+              </p>
+            ) : (
+              <div className="stack-sm">
+                {solicitacoesTroca.map((s) => {
+                  const alvoAtual = alvosSolicitacao[s.id] ?? s.aptoAlvo ?? '';
+                  return (
+                    <div
+                      key={s.id}
+                      style={{
+                        border: '1.5px solid #CBD5E1',
+                        borderRadius: 10,
+                        padding: 14,
+                        background: '#F8FAFC',
+                      }}
+                    >
+                      <div className="row-between">
+                        <strong>
+                          Apto {s.aptoSolicitante}
+                          {s.aptoAlvo ? ` pediu troca com Apto ${s.aptoAlvo}` : ' solicitou troca de vaga'}
+                        </strong>
+                        <span
+                          className={`badge ${
+                            s.status === 'aprovada' ? 'success' : s.status === 'recusada' ? 'danger' : 'warning'
+                          }`}
+                        >
+                          {s.status}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 15, color: '#334155', marginTop: 4 }}>{s.motivo}</div>
+                      {s.status === 'pendente' && (
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' }}>
+                          <input
+                            type="text"
+                            className="input"
+                            style={{ minHeight: 40, width: 170, fontSize: 14, padding: '4px 10px' }}
+                            placeholder="Apto parceiro (ex: 1203)"
+                            value={alvoAtual}
+                            onChange={(e) =>
+                              setAlvosSolicitacao((prev) => ({ ...prev, [s.id]: e.target.value }))
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-success btn-sm"
+                            style={{ minHeight: 40, fontSize: 14 }}
+                            disabled={!alvoAtual.trim()}
+                            onClick={async () => {
+                              try {
+                                await onTrocarDestino({
+                                  aptoA: s.aptoSolicitante,
+                                  aptoB: alvoAtual.trim(),
+                                  motivo: s.motivo,
+                                  solicitacaoId: s.id,
+                                });
+                              } catch (err) {
+                                onToast(err.message);
+                              }
+                            }}
+                          >
+                            Aprovar e Trocar
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            style={{ minHeight: 40, fontSize: 14, color: '#B91C1C' }}
+                            onClick={() =>
+                              onRecusarSolicitacao({
+                                solicitacaoId: s.id,
+                                respostaAdmin: 'Não foi possível atender no momento.',
+                              })
+                            }
+                          >
+                            Recusar
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}

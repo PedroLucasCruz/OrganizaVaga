@@ -18,6 +18,14 @@ import {
   sugerirMutiroes,
   verificarPlano,
 } from './motor.js';
+import {
+  criarBloco,
+  criarMapaVazio,
+  exportarMapaParaCsv,
+  extrairGeometriaDoMapa,
+  importarMapaDeCsv,
+  verificarConflitosPorte,
+} from './mapa.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const antes2026 = JSON.parse(fs.readFileSync(path.join(__dirname, '../dados/antes2026.json'), 'utf8'));
@@ -293,4 +301,34 @@ test('14. Ciclo anual sintético (2027) roda com o mesmo motor sem alteração d
   assert.equal(plano.verificacao.ok, true);
   assert.equal(plano.concluidasDepois, 210);
   assert.equal(plano.maxRuaExtra, 0);
+});
+
+test('15. Mapa Drag-and-Drop: começa em branco, extrai geometria, detecta conflito SUV e exporta/importa CSV', () => {
+  const mapa = criarMapaVazio();
+  assert.equal(mapa.andares.length, 1);
+  assert.equal(mapa.andares[0].blocos.length, 0);
+
+  const dupla = criarBloco({ tipo: 'dupla', x: 0, y: 0, numeroInicial: 178 });
+  dupla.vagas = [
+    { codigo: '178', porte: 'padrao' },
+    { codigo: '177', porte: 'estreita' },
+  ];
+  mapa.andares[0].blocos.push(dupla);
+
+  const geo = extrairGeometriaDoMapa(mapa);
+  assert.equal(geo.ok, true);
+  assert.deepEqual(geo.grupos, [['178', '177']]);
+  assert.equal(geo.vagasMeta['177'].porte, 'estreita');
+
+  const conflitos = verificarConflitosPorte({
+    situacoes: { '302': { vagaDestino: '177', porteCarro: 'grande' } },
+    vagasMeta: geo.vagasMeta,
+  });
+  assert.equal(conflitos.length, 1);
+  assert.equal(conflitos[0].apto, '302');
+
+  const csv = exportarMapaParaCsv(mapa);
+  const reimp = importarMapaDeCsv(csv);
+  assert.equal(reimp.ok, true);
+  assert.equal(reimp.mapa.andares[0].blocos[0].vagas[1].porte, 'estreita');
 });

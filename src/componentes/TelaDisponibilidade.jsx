@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, Car, CheckCircle2, Clock, Home, Plane, Users } from 'lucide-react';
 import { JANELAS_PADRAO } from '../motor/motor.js';
+import { PORTES_CARRO } from '../motor/mapa.js';
 
 export default function TelaDisponibilidade({
   apto,
@@ -21,11 +22,13 @@ export default function TelaDisponibilidade({
   const [dataVolta, setDataVolta] = useState(situacao?.dataVolta || '');
   const [podeContatar, setPodeContatar] = useState(Boolean(situacao?.podeContatar));
   const [vagasAmigas, setVagasAmigas] = useState(situacao?.vagasAmigas || []);
+  const [porteCarro, setPorteCarro] = useState(situacao?.porteCarro || 'medio');
   const [novaAmiga, setNovaAmiga] = useState('');
 
   useEffect(() => {
     setVagasAmigas(situacao?.vagasAmigas || []);
-  }, [situacao?.vagasAmigas]);
+    setPorteCarro(situacao?.porteCarro || 'medio');
+  }, [situacao?.vagasAmigas, situacao?.porteCarro]);
 
   function toggleLista(setter, id) {
     setter((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -48,6 +51,7 @@ export default function TelaDisponibilidade({
       dataVolta: estado === 'ausente' ? dataVolta : '',
       podeContatar: estado === 'ausente' ? podeContatar : false,
       vagasAmigas,
+      porteCarro,
     });
   }
 
@@ -252,6 +256,27 @@ export default function TelaDisponibilidade({
             ))}
           </div>
         )}
+      </div>
+
+      <div className="card">
+        <div className="field" style={{ marginBottom: 0 }}>
+          <label htmlFor="porte-carro-disp">Tamanho do seu veículo</label>
+          <select
+            id="porte-carro-disp"
+            className="select"
+            value={porteCarro}
+            onChange={(e) => setPorteCarro(e.target.value)}
+          >
+            {PORTES_CARRO.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+          <div className="help-text">
+            Ajuda nos sorteios e trocas para carros grandes/SUV não caírem em vagas estreitas/parede.
+          </div>
+        </div>
       </div>
 
       <button type="submit" className="btn btn-primary btn-full" disabled={salvando}>

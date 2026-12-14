@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, CheckCircle2, Clock, RefreshCw, Users } from 'lucide-react';
 import { descreverVaga, indexarGaragem } from '../motor/garagem.js';
 import { formatarVagaHumana } from '../motor/formatar.js';
+import { PORTES_CARRO } from '../motor/mapa.js';
 
 export default function TelaVinculo({
   sessao,
@@ -14,6 +15,7 @@ export default function TelaVinculo({
   salvando,
 }) {
   const [apto, setApto] = useState('');
+  const [porteCarro, setPorteCarro] = useState('medio');
   const [amigasSelecionadas, setAmigasSelecionadas] = useState([]);
   const [vagaAmigaManual, setVagaAmigaManual] = useState('');
   const [erro, setErro] = useState('');
@@ -107,6 +109,7 @@ export default function TelaVinculo({
     const res = await onVincular({
       apto: aptoLimpo,
       vagasAmigas: amigasSelecionadas,
+      porteCarro,
     });
     if (!res.ok) {
       setErro(res.erro || 'Não foi possível vincular este apartamento.');
@@ -234,6 +237,24 @@ export default function TelaVinculo({
                   <div className="vaga-meta">
                     {infoDestino.andar} • {infoDestino.tipo}
                   </div>
+                </div>
+              </div>
+              <div className="field" style={{ marginTop: 14, marginBottom: 0 }}>
+                <label htmlFor="porte-carro-vinculo">Tamanho do seu veículo</label>
+                <select
+                  id="porte-carro-vinculo"
+                  className="select"
+                  value={porteCarro}
+                  onChange={(e) => setPorteCarro(e.target.value)}
+                >
+                  {PORTES_CARRO.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+                <div className="help-text">
+                  Usado para evitar que carros grandes/SUV fiquem em vagas estreitas ao lado de parede.
                 </div>
               </div>
             </div>

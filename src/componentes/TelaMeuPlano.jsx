@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   ArrowRight,
   Calendar,
   CheckCircle2,
@@ -26,11 +27,18 @@ export default function TelaMeuPlano({
   situacao,
   plano,
   grupos,
+  vagasMeta = {},
+  solicitacoesTroca = [],
   onMarcarConcluido,
   onConfirmarMutirao,
+  onSolicitarTroca,
   onIrDisponibilidade,
   ocupado,
 }) {
+  const [abrirSolicitacao, setAbrirSolicitacao] = useState(false);
+  const [aptoSugerido, setAptoSugerido] = useState('');
+  const [motivoTroca, setMotivoTroca] = useState('');
+  const [enviandoSol, setEnviandoSol] = useState(false);
   if (!situacao || !plano) {
     return (
       <div className="main-container">
@@ -63,6 +71,25 @@ export default function TelaMeuPlano({
   }[plano.status];
 
   const minhaConfirmacao = plano.mutirao?.confirmacoes?.[apto] || null;
+  const metaDestino = vagasMeta[String(plano.vagaDestino).toUpperCase()];
+  const alertaCarroGrande = situacao.porteCarro === 'grande' && metaDestino?.porte === 'estreita';
+  const minhasSolicitacoes = (solicitacoesTroca || []).filter(
+    (s) => String(s.aptoSolicitante) === String(apto) || String(s.aptoAlvo) === String(apto)
+  );
+
+  async function handleEnviarSolicitacao(e) {
+    e.preventDefault();
+    if (!motivoTroca.trim() || !onSolicitarTroca) return;
+    setEnviandoSol(true);
+    try {
+      await onSolicitarTroca({ aptoAlvo: aptoSugerido.trim(), motivo: motivoTroca.trim() });
+      setAptoSugerido('');
+      setMotivoTroca('');
+      setAbrirSolicitacao(false);
+    } finally {
+      setEnviandoSol(false);
+    }
+  }
 
   return (
     <div className="main-container">
@@ -77,6 +104,20 @@ export default function TelaMeuPlano({
         </div>
         <p style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>{plano.mensagemPrincipal}</p>
       </div>
+
+      {/* Aviso de compatibilidade de tamanho (SUV em vaga estreita) */}
+      {alertaCarroGrande && (
+        <div className="status-box warning">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+            <AlertTriangle size={22} />
+            <strong>Atenção ao tamanho da nova vaga</strong>
+          </div>
+          <p style={{ margin: 0, fontSize: 16 }}>
+            Sua nova vaga está marcada no mapa como <strong>restrita / próxima à parede</strong> e seu carro está
+            cadastrado como <strong>Grande / SUV</strong>. Você pode solicitar uma troca com outro vizinho abaixo.
+          </p>
+        </div>
+      )}
 
       {/* Aviso se ainda não preencheu disponibilidade */}
       {situacao.estado === 'sem_resposta' && (
@@ -311,6 +352,98 @@ export default function TelaMeuPlano({
               Desfazer (ainda não mudei)
             </button>
           </>
+        )}
+      </div>
+
+      {/* Solicitar troca pontual com outro vizinho (ex.: carro grande não coube) */}
+      <div className="card">
+        <div className="row-between">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <ArrowLeftRight size={22} color="#1D4ED8" />
+            <h2 className="card-title" style={{ margin: 0, fontSize: 19 }}>
+              Precisa trocar de vaga com outro vizinho?
+            </h2>
+          </div>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => setAbrirSolicitacao((v) => !v)}
+          >
+            {abrirSolicitacao ? 'Fechar' : 'Solicitar troca'}
+          </button>
+        </div>
+        <p className="card-subtitle" style={{ marginTop: 6, marginBottom: abrirSolicitacao ? 14 : 0 }}>
+          Ex.: seu carro é grande demais para a vaga sorteada ou combinou troca com outro apartamento. O síndico aprova e
+          o mapa atualiza sozinho.
+        </p>
+
+        {abrirSolicitacao && (
+          <form onSubmit={handleEnviarSolicitacao} style={{ marginTop: 12 }}>
+            <div className="field">
+              <label htmlFor="motivo-troca">Qual o motivo?</label>
+              <input
+                id="motivo-troca"
+                type="text"
+                className="input"
+                placeholder="Ex.: Meu carro é SUV e a vaga fica colada na parede"
+                value={motivoTroca}
+                onChange={(e) => setMotivoTroca(e.target.value)}
+                required
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="apto-alvo">Já combinou com algum apartamento? (opcional)</label>
+              <input
+                id="apto-alvo"
+                type="text"
+                className="input"
+                placeholder="Ex.: 1203 (deixe em branco se ainda não combinou)"
+                value={aptoSugerido}
+                onChange={(e) => setAptoSugerido(e.target.value)}
+              />
+            </div>
+            <button type="submit" className="btn btn-primary btn-full" disabled={enviandoSol || !motivoTroca.trim()}>
+              {enviandoSol ? 'Enviando...' : 'Enviar solicitação para o síndico'}
+            </button>
+          </form>
+        )}
+
+        {minhasSolicitacoes.length > 0 && (
+          <div className="stack-sm" style={{ marginTop: 14 }}>
+            <strong style={{ fontSize: 15 }}>Suas solicitações:</strong>
+            {minhasSolicitacoes.map((s) => (
+              <div
+                key={s.id}
+                style={{
+                  border: '1px solid #CBD5E1',
+                  borderRadius: 8,
+                  padding: 10,
+                  background: '#F8FAFC',
+                  fontSize: 15,
+                }}
+              >
+                <div className="row-between">
+                  <strong>
+                    Apto {s.aptoSolicitante}
+                    {s.aptoAlvo ? ` ↔ Apto ${s.aptoAlvo}` : ''}
+                  </strong>
+                  <span
+                    className={`badge ${
+                      s.status === 'aprovada' ? 'success' : s.status === 'recusada' ? 'danger' : 'warning'
+                    }`}
+                  >
+                    {s.status === 'aprovada' ? 'Aprovada' : s.status === 'recusada' ? 'Recusada' : 'Aguardando síndico'}
+                  </span>
+                </div>
+                <div style={{ color: '#334155', marginTop: 4 }}>{s.motivo}</div>
+                {s.respostaAdmin && (
+                  <div style={{ color: '#475569', fontSize: 14, marginTop: 4 }}>
+                    <strong>Síndico:</strong> {s.respostaAdmin}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </div>

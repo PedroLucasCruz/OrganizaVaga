@@ -865,3 +865,145 @@ th {
   line-height: 1.4;
 }
 
+/* Editor de Mapa Drag-and-Drop */
+.mapa-paleta {
+  background: var(--surface-alt);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.paleta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  border: 2px solid;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: grab;
+  user-select: none;
+}
+
+.paleta-item.ativo {
+  box-shadow: 0 0 0 3px var(--primary);
+}
+
+.mapa-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 900px) {
+  .mapa-layout {
+    grid-template-columns: 1fr 270px;
+    align-items: start;
+  }
+}
+
+.mapa-grid-scroll {
+  overflow-x: auto;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: #f1f5f9;
+  padding: 10px;
+}
+
+.mapa-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.mapa-celula.vazia {
+  min-height: 78px;
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.mapa-celula.vazia.pronta {
+  border-color: var(--primary);
+  background: #eff6ff;
+  cursor: pointer;
+}
+
+.mapa-bloco {
+  min-height: 78px;
+  border: 2px solid;
+  border-radius: 8px;
+  padding: 5px;
+  display: flex;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.mapa-bloco.vert {
+  flex-direction: column;
+}
+
+.mapa-bloco.horiz {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.mapa-bloco.selecionado {
+  box-shadow: 0 0 0 3px var(--primary);
+}
+
+.mapa-slot {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 12px;
+  flex: 1;
+}
+
+.mapa-slot.troca-sel {
+  border: 2px solid var(--primary);
+  background: #dbeafe;
+}
+
+.mapa-slot.alerta-suv {
+  border: 2px solid #dc2626;
+  background: #fef2f2;
+}
+
+.mapa-slot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.tag-frente {
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  background: #dbeafe;
+  color: #1d4ed8;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.mapa-slot-apto {
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.mapa-slot-apto.vinc {
+  color: #15803d;
+}
+
+.mapa-inspector {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+

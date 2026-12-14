@@ -20,6 +20,7 @@ function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('OrganizaVaga')
     .addItem('Sincronizar Nome do Condomínio (aba Config)', 'sincronizarConfigCondominio')
+    .addItem('Sincronizar Mapa da Garagem (aba Mapa)', 'sincronizarMapa')
     .addItem('Sincronizar Histórico agora', 'sincronizarHistorico')
     .addItem('Enviar fila de e-mails agora', 'processarFilaDeEmails')
     .addSeparator()
@@ -38,8 +39,67 @@ function configurarGatilhoAutomatico() {
 
 function executarRotinaPeriodica() {
   sincronizarConfigCondominio();
+  sincronizarMapa();
   sincronizarHistorico();
   processarFilaDeEmails();
+}
+
+/**
+ * Espelha o Mapa Drag-and-Drop salvo no ciclo ativo do Firestore para a aba "Mapa" da planilha.
+ */
+function sincronizarMapa() {
+  const { projectId } = obterConfig_();
+  const token = obterTokenOAuth_();
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/ciclos?pageSize=20`;
+  const resp = UrlFetchApp.fetch(url, {
+    headers: { Authorization: 'Bearer ' + token },
+    muteHttpExceptions: true,
+  });
+  if (resp.getResponseCode() !== 200) return;
+
+  const docs = JSON.parse(resp.getContentText()).documents || [];
+  if (!docs.length) return;
+  // Pega o ciclo mais recente que contenha o campo mapa
+  const comMapa = docs.filter((d) => d.fields && d.fields.mapa && d.fields.mapa.mapValue);
+  if (!comMapa.length) return;
+  comMapa.sort((a, b) => b.name.localeCompare(a.name));
+
+  const andaresVal = comMapa[0].fields.mapa.mapValue.fields?.andares?.arrayValue?.values || [];
+  const linhas = [['Andar', 'Bloco ID', 'Tipo', 'X', 'Y', 'Orientacao', 'Vagas (Frente->Fundo)', 'Portes']];
+
+  andaresVal.forEach((aObj) => {
+    const af = aObj.mapValue?.fields || {};
+    const nomeAndar = lerCampo_(af, 'nome');
+    const blocos = af.blocos?.arrayValue?.values || [];
+    blocos.forEach((bObj) => {
+      const bf = bObj.mapValue?.fields || {};
+      const vagasArr = bf.vagas?.arrayValue?.values || [];
+      const cods = [];
+      const portes = [];
+      vagasArr.forEach((vObj) => {
+        const vf = vObj.mapValue?.fields || {};
+        cods.push(lerCampo_(vf, 'codigo'));
+        portes.push(lerCampo_(vf, 'porte') || 'padrao');
+      });
+      linhas.push([
+        nomeAndar,
+        lerCampo_(bf, 'id'),
+        lerCampo_(bf, 'tipo'),
+        lerCampo_(bf, 'x'),
+        lerCampo_(bf, 'y'),
+        lerCampo_(bf, 'orientacao') || 'vertical',
+        cods.join('|'),
+        portes.join('|'),
+      ]);
+    });
+  });
+
+  if (linhas.length <= 1) return;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let aba = ss.getSheetByName('Mapa');
+  if (!aba) aba = ss.insertSheet('Mapa');
+  aba.clearContents();
+  aba.getRange(1, 1, linhas.length, 8).setValues(linhas);
 }
 
 /**
