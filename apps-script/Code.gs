@@ -19,6 +19,7 @@
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('OrganizaVaga')
+    .addItem('Sincronizar Situação dos Moradores (aba Situacao)', 'sincronizarSituacao')
     .addItem('Sincronizar Nome do Condomínio (aba Config)', 'sincronizarConfigCondominio')
     .addItem('Sincronizar Mapa da Garagem (aba Mapa)', 'sincronizarMapa')
     .addItem('Sincronizar Histórico agora', 'sincronizarHistorico')
@@ -39,9 +40,103 @@ function configurarGatilhoAutomatico() {
 
 function executarRotinaPeriodica() {
   sincronizarConfigCondominio();
+  sincronizarSituacao();
   sincronizarMapa();
   sincronizarHistorico();
   processarFilaDeEmails();
+}
+
+function lerArrayStrings_(fields, nome) {
+  const vals = fields && fields[nome] && fields[nome].arrayValue && fields[nome].arrayValue.values;
+  if (!vals) return '';
+  return vals.map((v) => v.stringValue || '').filter(Boolean).join(', ');
+}
+
+/**
+ * Alimenta automaticamente a aba "Situacao" da Planilha Google com o estado ao vivo
+ * de todos os apartamentos do ciclo ativo no Firestore (vagas, status, placa, porte, vaga amiga e e-mail).
+ */
+function sincronizarSituacao() {
+  const { projectId } = obterConfig_();
+  const token = obterTokenOAuth_();
+
+  const ciclosResp = UrlFetchApp.fetch(
+    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/ciclos?pageSize=20`,
+    { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true }
+  );
+  if (ciclosResp.getResponseCode() !== 200) return;
+  const ciclosDocs = JSON.parse(ciclosResp.getContentText()).documents || [];
+  if (!ciclosDocs.length) return;
+  ciclosDocs.sort((a, b) => b.name.localeCompare(a.name));
+  const cicloAtivo = ciclosDocs.find((c) => lerCampo_(c.fields, 'status') !== 'encerrado') || ciclosDocs[0];
+  const ano = cicloAtivo.name.split('/').pop();
+
+  // Carrega unidades (e-mail e telefone)
+  const unResp = UrlFetchApp.fetch(
+    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/unidades?pageSize=500`,
+    { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true }
+  );
+  const unidadesMap = {};
+  if (unResp.getResponseCode() === 200) {
+    (JSON.parse(unResp.getContentText()).documents || []).forEach((d) => {
+      const id = d.name.split('/').pop();
+      unidadesMap[id] = d.fields || {};
+    });
+  }
+
+  // Carrega situações do ciclo ativo
+  const sitResp = UrlFetchApp.fetch(
+    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/ciclos/${ano}/situacao?pageSize=500`,
+    { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true }
+  );
+  if (sitResp.getResponseCode() !== 200) return;
+  const sitDocs = JSON.parse(sitResp.getContentText()).documents || [];
+  if (!sitDocs.length) return;
+
+  const linhas = [
+    [
+      'Ciclo',
+      'Apartamento',
+      'Vaga Atual',
+      'Vaga Destino',
+      'Status',
+      'Vagas Amigas',
+      'Porte Veículo',
+      'Placa',
+      'Data Volta',
+      'E-mail Vinculado',
+      'Telefone',
+      'Última Atualização',
+    ],
+  ];
+
+  sitDocs
+    .sort((a, b) => Number(a.name.split('/').pop()) - Number(b.name.split('/').pop()))
+    .forEach((d) => {
+      const apto = d.name.split('/').pop();
+      const f = d.fields || {};
+      const u = unidadesMap[apto] || {};
+      linhas.push([
+        ano,
+        apto,
+        lerCampo_(f, 'vagaAtual'),
+        lerCampo_(f, 'vagaDestino'),
+        lerCampo_(f, 'estado'),
+        lerArrayStrings_(f, 'vagasAmigas'),
+        lerCampo_(f, 'porteCarro') || 'medio',
+        lerCampo_(f, 'placa'),
+        lerCampo_(f, 'dataVolta'),
+        lerCampo_(u, 'email'),
+        lerCampo_(u, 'telefone'),
+        lerCampo_(f, 'atualizadoEm'),
+      ]);
+    });
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let aba = ss.getSheetByName('Situacao');
+  if (!aba) aba = ss.insertSheet('Situacao');
+  aba.clearContents();
+  aba.getRange(1, 1, linhas.length, linhas[0].length).setValues(linhas);
 }
 
 /**
