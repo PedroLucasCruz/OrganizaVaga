@@ -41,9 +41,10 @@ export function extrairUrlCsvGoogleSheets(urlBruta) {
   const sheetId = match[1];
   const gidMatch = (parsed.search + parsed.hash).match(/gid=(\d+)/);
   const gid = gidMatch ? gidMatch[1] : null;
+  // Usa o endpoint gviz/tq que funciona com CORS no navegador quando a planilha está "Qualquer pessoa com o link"
   const csvUrl = gid
-    ? `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`
-    : `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv`;
+    ? `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&gid=${gid}`
+    : `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv`;
   return { ok: true, sheetId, gid, csvUrl };
 }
 

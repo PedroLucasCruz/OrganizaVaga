@@ -257,11 +257,20 @@ export default function PainelSindico({
         );
       }
       const txt = await resp.text();
+      if (txt.trim().startsWith('<!DOCTYPE html') || txt.includes('accounts.google.com')) {
+        throw new Error(
+          'A planilha ainda está privada. Mude Compartilhar para "Qualquer pessoa com o link (Leitor)" OU use o menu "OrganizaVaga → Enviar aba atual para o App" dentro da própria Planilha Google.'
+        );
+      }
       setTextoCsv(txt);
       validarTextoCsv(txt);
       onToast('Planilha carregada pelo link! Confira a validação abaixo.');
     } catch (err) {
-      setValidacaoImport({ ok: false, erros: [err.message], avisos: [] });
+      const msg =
+        String(err?.message || '').includes('Failed to fetch')
+          ? 'O navegador bloqueou a leitura direta do link (planilha privada ou bloqueio CORS do Google). Opções: (1) Em Compartilhar na planilha, mude para "Qualquer pessoa com o link (Leitor)" e tente de novo; (2) Use o menu "OrganizaVaga → Enviar aba atual para o App" direto na Planilha Google (funciona com ela privada!); ou (3) Copie e cole o CSV abaixo.'
+          : err.message;
+      setValidacaoImport({ ok: false, erros: [msg], avisos: [] });
     } finally {
       setCarregandoLink(false);
     }

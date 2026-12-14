@@ -19,6 +19,8 @@
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('OrganizaVaga')
+    .addItem('Enviar aba atual para o App (Importar Ciclo)', 'importarAbaAtualParaFirestore')
+    .addSeparator()
     .addItem('Sincronizar Situação dos Moradores (aba Situacao)', 'sincronizarSituacao')
     .addItem('Sincronizar Nome do Condomínio (aba Config)', 'sincronizarConfigCondominio')
     .addItem('Sincronizar Mapa da Garagem (aba Mapa)', 'sincronizarMapa')
@@ -27,6 +29,159 @@ function onOpen() {
     .addSeparator()
     .addItem('Ativar sincronização automática (a cada 5 min)', 'configurarGatilhoAutomatico')
     .addToUi();
+}
+
+/**
+ * Lê a aba aberta na Planilha Google (com colunas unidade, vaga_atual, vaga_destino, etc.)
+ * e envia direto para o Firestore (funciona com a planilha 100% privada, sem CORS!).
+ */
+function importarAbaAtualParaFirestore() {
+  const ui = SpreadsheetApp.getUi();
+  const respAno = ui.prompt(
+    'Enviar planilha para o OrganizaVaga',
+    'Digite o ano do ciclo (ex.: 2026):',
+    ui.ButtonSet.OK_CANCEL
+  );
+  if (respAno.getSelectedButton() !== ui.Button.OK) return;
+  const ano = String(respAno.getResponseText() || '2026').trim();
+  if (!ano) return;
+
+  const { projectId } = obterConfig_();
+  const token = obterTokenOAuth_();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const aba = ss.getActiveSheet();
+  const dados = aba.getDataRange().getDisplayValues();
+  if (dados.length < 2) {
+    ui.alert('A aba atual não tem dados suficientes para importar.');
+    return;
+  }
+
+  const norm = (s) =>
+    String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+
+  let nomeCondominio = '';
+  let linhaCab = 0;
+  if (
+    dados[0].length >= 2 &&
+    ['condominio', 'nomecondominio', 'predio'].indexOf(norm(dados[0][0])) !== -1 &&
+    ['unidade', 'apto', 'vagaatual', 'vagadestino'].indexOf(norm(dados[0][1])) === -1
+  ) {
+    nomeCondominio = String(dados[0][1] || '').trim();
+    linhaCab = 1;
+  }
+
+  const cab = dados[linhaCab].map(norm);
+  const achar = (lista) => {
+    for (let i = 0; i < cab.length; i++) if (lista.indexOf(cab[i]) !== -1) return i;
+    return -1;
+  };
+  const iApto = achar(['unidade', 'apto', 'apartamento']);
+  const iAtual = achar(['vagaatual', 'atual', 'partida', 'antes', 'origem']);
+  const iDest = achar(['vagadestino', 'destino', 'depois', 'nova', 'vaga']);
+  const iTel = achar(['telefone', 'celular', 'whatsapp', 'contato']);
+  const iStatus = achar(['concluido', 'status', 'jatrocou']);
+  const iAmiga = achar(['vagaamiga', 'amiga', 'vagasamigas']);
+  const iPlaca = achar(['placa', 'placaveiculo']);
+
+  if (iApto === -1 || iAtual === -1 || iDest === -1) {
+    ui.alert('Cabeçalho não encontrado. A aba precisa ter as colunas: unidade, vaga_atual e vaga_destino.');
+    return;
+  }
+
+  const baseUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents`;
+  const commitUrl = `${baseUrl}:commit`;
+  const writes = [];
+
+  if (nomeCondominio) {
+    writes.push({
+      update: {
+        name: `projects/${projectId}/databases/(default)/documents/config/geral`,
+        fields: {
+          nomeCondominio: { stringValue: nomeCondominio },
+          atualizadoEm: { stringValue: new Date().toISOString() },
+        },
+      },
+    });
+  }
+
+  writes.push({
+    update: {
+      name: `projects/${projectId}/databases/(default)/documents/ciclos/${ano}`,
+      fields: {
+        ano: { stringValue: ano },
+        status: { stringValue: 'em_execucao' },
+        planilhaConfigurada: { booleanValue: true },
+        linkPlanilha: { stringValue: ss.getUrl() },
+        criadoEm: { stringValue: new Date().toISOString() },
+      },
+    },
+  });
+
+  let total = 0;
+  for (let r = linhaCab + 1; r < dados.length; r++) {
+    const row = dados[r];
+    const apto = String(row[iApto] || '').trim();
+    const vAtual = String(row[iAtual] || '').trim().toUpperCase();
+    const vDest = String(row[iDest] || '').trim().toUpperCase();
+    if (!apto || !vAtual || !vDest) continue;
+
+    const stTxt = iStatus !== -1 ? norm(row[iStatus]) : '';
+    const ja = vAtual === vDest || ['sim', 'ok', 'concluido', 'true', '1'].indexOf(stTxt) !== -1;
+    const amigas =
+      iAmiga !== -1 && row[iAmiga]
+        ? String(row[iAmiga])
+            .split(/[|/,]/)
+            .map((x) => x.trim().toUpperCase())
+            .filter(Boolean)
+        : [];
+    const placa = iPlaca !== -1 ? String(row[iPlaca] || '').trim().toUpperCase().slice(0, 10) : '';
+
+    writes.push({
+      update: {
+        name: `projects/${projectId}/databases/(default)/documents/ciclos/${ano}/situacao/${apto}`,
+        fields: {
+          apto: { stringValue: apto },
+          vagaPartida: { stringValue: vAtual },
+          vagaAtual: { stringValue: ja ? vDest : vAtual },
+          vagaDestino: { stringValue: vDest },
+          estado: { stringValue: ja ? 'concluido' : 'sem_resposta' },
+          vagasAmigas: { arrayValue: { values: amigas.map((a) => ({ stringValue: a })) } },
+          placa: { stringValue: placa },
+          porteCarro: { stringValue: 'medio' },
+          podeContatar: { booleanValue: false },
+          atualizadoEm: { stringValue: new Date().toISOString() },
+        },
+      },
+    });
+
+    if (iTel !== -1 && row[iTel]) {
+      writes.push({
+        update: {
+          name: `projects/${projectId}/databases/(default)/documents/unidades/${apto}`,
+          fields: { telefone: { stringValue: String(row[iTel]).trim() } },
+        },
+        updateMask: { fieldPaths: ['telefone'] },
+      });
+    }
+    total++;
+  }
+
+  // Envia em lotes de até 200 operações para o Firestore REST API
+  for (let i = 0; i < writes.length; i += 200) {
+    UrlFetchApp.fetch(commitUrl, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { Authorization: 'Bearer ' + token },
+      payload: JSON.stringify({ writes: writes.slice(i, i + 200) }),
+    });
+  }
+
+  registrarHeartbeatSync_({ qtdSituacao: total, qtdHist: 0, qtdEmails: 0 });
+  ui.alert(`Sucesso! ${total} apartamentos foram enviados para o Ciclo ${ano} no OrganizaVaga.`);
 }
 
 function configurarGatilhoAutomatico() {

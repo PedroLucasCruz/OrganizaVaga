@@ -66,7 +66,7 @@ test('4. Parse de CSV e segurança do link Google Sheets (anti-SSRF)', () => {
 
   const bom = extrairUrlCsvGoogleSheets('https://docs.google.com/spreadsheets/d/abc123XYZ/edit#gid=456');
   assert.equal(bom.ok, true);
-  assert.equal(bom.csvUrl, 'https://docs.google.com/spreadsheets/d/abc123XYZ/export?format=csv&gid=456');
+  assert.equal(bom.csvUrl, 'https://docs.google.com/spreadsheets/d/abc123XYZ/gviz/tq?tqx=out:csv&gid=456');
 
   const csv = [
     'unidade;vaga_atual;vaga_destino;telefone;concluido;vaga_amiga',
