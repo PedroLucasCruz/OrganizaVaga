@@ -867,9 +867,8 @@ export default function PainelSindico({
                           {s.aptoAlvo ? ` pediu troca com Apto ${s.aptoAlvo}` : ' solicitou troca de vaga'}
                         </strong>
                         <span
-                          className={`badge ${
-                            s.status === 'aprovada' ? 'success' : s.status === 'recusada' ? 'danger' : 'warning'
-                          }`}
+                          className={`badge ${s.status === 'aprovada' ? 'success' : s.status === 'recusada' ? 'danger' : 'warning'
+                            }`}
                         >
                           {s.status}
                         </span>
@@ -956,15 +955,14 @@ export default function PainelSindico({
                     </strong>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       <span
-                        className={`badge ${
-                          c.modo === 'concluida'
+                        className={`badge ${c.modo === 'concluida'
                             ? 'success'
                             : c.modo === 'mutirao'
                               ? 'info'
                               : c.modo === 'continuo'
                                 ? 'warning'
                                 : 'danger'
-                        }`}
+                          }`}
                       >
                         {c.modo === 'concluida'
                           ? 'Concluída'
@@ -1362,9 +1360,8 @@ export default function PainelSindico({
                       </td>
                       <td>
                         <span
-                          className={`badge ${
-                            concl ? 'success' : s.estado === 'ausente' ? 'danger' : 'neutral'
-                          }`}
+                          className={`badge ${concl ? 'success' : s.estado === 'ausente' ? 'danger' : 'neutral'
+                            }`}
                         >
                           {LABEL_ESTADO[s.estado] || s.estado}
                         </span>
